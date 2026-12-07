@@ -23,4 +23,7 @@ const CONFIG = {
 
   // 吃到一个食物获得的分数
   scorePerFood: 10,
+
+  // 皮肤预览中每个格子的边长（单位：像素）
+  skinPreviewCellSize: 16,
 };

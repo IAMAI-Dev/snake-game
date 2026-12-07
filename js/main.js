@@ -19,7 +19,7 @@
 
   events.on('reset', (state) => {
     ui.updateScore(state.score);
-    ui.showOverlay('贪吃蛇', '按 空格键 或 方向键 开始', '开始游戏');
+    ui.showOverlay('贪吃蛇', '按 空格键 或 方向键 开始', '开始游戏', { showBoard: true });
   });
 
   events.on('start', () => {
@@ -40,6 +40,7 @@
   const canvas = document.getElementById('game-canvas');
   const game = new SnakeGame(CONFIG, events);
   const renderer = new Renderer(canvas, CONFIG);
+  setupSkinPicker(document.getElementById('skin-picker'), renderer);
 
   // ---------- 绑定输入 ----------
   bindKeyboard({

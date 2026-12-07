@@ -23,11 +23,14 @@ class GameUI {
    * @param {string} title 标题
    * @param {string} message 提示文字
    * @param {string} buttonText 按钮文字
+   * @param {object} [options] 显示选项
+   * @param {boolean} [options.showBoard] 将提示移到上方，露出棋盘中央
    */
-  showOverlay(title, message, buttonText) {
+  showOverlay(title, message, buttonText, { showBoard = false } = {}) {
     this.overlayTitleElement.textContent = title;
     this.overlayMessageElement.textContent = message;
     this.startButton.textContent = buttonText;
+    this.overlayElement.classList.toggle('overlay--show-board', showBoard);
     this.overlayElement.classList.remove('is-hidden');
   }
 

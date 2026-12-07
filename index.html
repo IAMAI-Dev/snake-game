@@ -17,8 +17,30 @@
       </div>
     </header>
 
-    <!-- 预留：后续的设置控件（主题、难度、地图尺寸等）放在这里，有内容后去掉 hidden -->
-    <section id="settings" class="settings" hidden></section>
+    <!-- 设置控件放在这里 -->
+    <section id="settings" class="settings" aria-label="游戏设置">
+      <fieldset class="skin-picker" id="skin-picker">
+        <legend>蛇的皮肤</legend>
+        <div class="skin-options">
+          <button class="skin-choice" type="button" data-skin="classic" aria-pressed="true">
+            <canvas class="skin-preview" aria-hidden="true"></canvas>
+            <span>经典</span>
+          </button>
+          <button class="skin-choice" type="button" data-skin="neon" aria-pressed="false">
+            <canvas class="skin-preview" aria-hidden="true"></canvas>
+            <span>霓虹</span>
+          </button>
+          <button class="skin-choice" type="button" data-skin="bamboo" aria-pressed="false">
+            <canvas class="skin-preview" aria-hidden="true"></canvas>
+            <span>竹节</span>
+          </button>
+          <button class="skin-choice" type="button" data-skin="pixel" aria-pressed="false">
+            <canvas class="skin-preview" aria-hidden="true"></canvas>
+            <span>像素</span>
+          </button>
+        </div>
+      </fieldset>
+    </section>
 
     <!-- 游戏区域：Canvas 画布 + HTML 遮罩层（开始 / 结束提示） -->
     <div class="board">
@@ -46,6 +68,7 @@
   <script src="js/ui.js"></script>
   <script src="js/input.js"></script>
   <!-- 新增功能脚本放在这里 -->
+  <script src="js/features/skin.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
