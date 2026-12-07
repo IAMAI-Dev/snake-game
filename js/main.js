@@ -42,17 +42,31 @@
   const renderer = new Renderer(canvas, CONFIG);
 
   // ---------- 绑定输入 ----------
+  // 键盘、滑动、虚拟方向键共用同一个方向处理函数，
+  // 保证三种输入方式在“准备态直接开始”“禁止掉头”等规则上完全一致
+  function handleDirection(direction) {
+    // 准备状态下按方向键可直接开始游戏
+    if (game.status === GAME_STATUS.READY) {
+      game.start();
+    }
+    game.setDirection(direction);
+  }
+
   bindKeyboard({
-    onDirection(direction) {
-      // 准备状态下按方向键可直接开始游戏
-      if (game.status === GAME_STATUS.READY) {
-        game.start();
-      }
-      game.setDirection(direction);
-    },
+    onDirection: handleDirection,
     onConfirm() {
       game.start(); // 游戏进行中时调用无效果；结束后调用会自动重置并开始
     },
+  });
+
+  // 触控滑动：绑定在画布容器上，这样准备状态下隔着遮罩层滑动也能开始游戏
+  bindTouch(document.querySelector('.board'), {
+    onDirection: handleDirection,
+    threshold: CONFIG.swipeThreshold,
+  });
+
+  bindTouchPad(document.getElementById('touch-pad'), {
+    onDirection: handleDirection,
   });
 
   ui.onStartClick(() => game.start());
