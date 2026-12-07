@@ -26,4 +26,14 @@ const CONFIG = {
 
   // 皮肤预览中每个格子的边长（单位：像素）
   skinPreviewCellSize: 16,
+
+  rewards: [
+    { id: 'amber', type: 'skin', name: '琥珀', cost: 100 },
+    { id: 'ice', type: 'skin', name: '冰晶', cost: 200 },
+    { id: 'golden-apple', type: 'goldenApple', name: '金苹果', cost: 50 },
+    { id: 'starlight', type: 'wallpaper', name: '星夜', cost: 150 },
+  ],
+
+  // 金苹果消耗提示的显示时长（单位：毫秒）
+  wallProtectionNoticeDuration: 4500,
 };

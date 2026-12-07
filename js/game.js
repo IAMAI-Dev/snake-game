@@ -42,10 +42,13 @@ class SnakeGame {
   /**
    * @param {object} config 配置对象（见 config.js）
    * @param {EventBus} events 事件总线（见 events.js）
+   * @param {object} [options] 可选的规则扩展
+   * @param {() => boolean} [options.consumeWallProtection] 成功消耗一次撞墙保护时返回 true
    */
-  constructor(config, events) {
+  constructor(config, events, { consumeWallProtection } = {}) {
     this.config = config;
     this.events = events;
+    this.consumeWallProtection = consumeWallProtection;
     this.reset();
   }
 
@@ -111,15 +114,24 @@ class SnakeGame {
     }
 
     // 2. 计算蛇头的下一个位置
-    const nextHead = this.getNextHead();
-    const willEat = this.food !== null && isSameCell(nextHead, this.food);
+    let nextHead = this.getNextHead();
 
     // 3. 碰撞检测
     // 扩展点：实现“穿墙模式”时，可在这里把越界坐标取模，而不是直接结束游戏
     if (this.isOutOfBounds(nextHead)) {
-      this.endGame('wall');
-      return;
+      if (!this.consumeWallProtection?.()) {
+        this.endGame('wall');
+        return;
+      }
+
+      // 保护只处理边缘碰撞，另一侧落点仍按通常规则处理。
+      const { gridCols, gridRows } = this.config;
+      nextHead = {
+        x: (nextHead.x + gridCols) % gridCols,
+        y: (nextHead.y + gridRows) % gridRows,
+      };
     }
+    const willEat = this.food !== null && isSameCell(nextHead, this.food);
     if (this.hitsSelf(nextHead, willEat)) {
       this.endGame('self');
       return;

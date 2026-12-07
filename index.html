@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-wallpaper="plain">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,9 +11,19 @@
     <!-- 顶部：标题与得分 -->
     <header class="header">
       <h1 class="title">Snake</h1>
-      <div class="scoreboard">
-        <span class="scoreboard-label">得分</span>
-        <span id="score" class="scoreboard-value">0</span>
+      <div class="header-controls">
+        <label class="wallpaper-control">
+          <span>壁纸</span>
+          <select id="wallpaper">
+            <option value="plain">素色</option>
+            <option value="bamboo">竹林</option>
+            <option value="starlight" data-reward="starlight" disabled>星夜</option>
+          </select>
+        </label>
+        <div class="scoreboard">
+          <span class="scoreboard-label">本局得分</span>
+          <span id="score" class="scoreboard-value">0</span>
+        </div>
       </div>
     </header>
 
@@ -40,11 +50,35 @@
           </button>
         </div>
       </fieldset>
+
+      <details class="reward-shop" id="reward-shop">
+        <summary>
+          <span class="reward-shop-title">奖励兑换</span>
+          <span class="reward-wallet">
+            <span>可用积分 <strong id="reward-points">0</strong></span>
+            <span>金苹果 <strong id="golden-apple-count">0</strong></span>
+          </span>
+        </summary>
+        <div class="reward-content">
+          <ul class="reward-list"></ul>
+          <p class="reward-message" id="reward-message" role="status" hidden></p>
+        </div>
+      </details>
+      <template id="reward-card-template">
+        <li class="reward-card">
+          <div class="reward-art" aria-hidden="true"></div>
+          <h2 class="reward-name"></h2>
+          <p class="reward-price"></p>
+          <p class="reward-description" hidden></p>
+          <button class="reward-button" type="button"></button>
+        </li>
+      </template>
     </section>
 
     <!-- 游戏区域：Canvas 画布 + HTML 遮罩层（开始 / 结束提示） -->
     <div class="board">
       <canvas id="game-canvas" class="board-canvas"></canvas>
+      <p class="wall-protection-notice" id="wall-protection-notice" role="status" hidden></p>
       <div id="overlay" class="overlay">
         <p id="overlay-title" class="overlay-title">贪吃蛇</p>
         <p id="overlay-message" class="overlay-message">按 空格键 或 方向键 开始</p>
@@ -69,6 +103,7 @@
   <script src="js/input.js"></script>
   <!-- 新增功能脚本放在这里 -->
   <script src="js/features/skin.js"></script>
+  <script src="js/features/rewards.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

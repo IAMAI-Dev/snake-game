@@ -38,9 +38,10 @@
 
   // ---------- 创建核心模块 ----------
   const canvas = document.getElementById('game-canvas');
-  const game = new SnakeGame(CONFIG, events);
   const renderer = new Renderer(canvas, CONFIG);
-  setupSkinPicker(document.getElementById('skin-picker'), renderer);
+  const showRewardSkins = setupSkinPicker(document.getElementById('skin-picker'), renderer, CONFIG.rewards);
+  const consumeWallProtection = setupRewards(events, renderer, showRewardSkins);
+  const game = new SnakeGame(CONFIG, events, { consumeWallProtection });
 
   // ---------- 绑定输入 ----------
   bindKeyboard({

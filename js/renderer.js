@@ -69,6 +69,18 @@ class Renderer {
         detail: read('--color-pixel-detail'),
         eye: read('--color-pixel-eye'),
       },
+      amber: {
+        body: read('--color-amber-body'),
+        head: read('--color-amber-head'),
+        detail: read('--color-amber-detail'),
+        eye: read('--color-amber-eye'),
+      },
+      ice: {
+        body: read('--color-ice-body'),
+        head: read('--color-ice-head'),
+        detail: read('--color-ice-detail'),
+        eye: read('--color-ice-eye'),
+      },
     };
   }
 
@@ -158,14 +170,14 @@ class Renderer {
 
     this.fillRoundRect(ctx, x, y, size, size, size * 2 / 7);
 
-    if (skin === 'neon') {
-      // 在深色节块上描出青色轮廓，小尺寸预览中也能辨认。
+    if (skin === 'neon' || skin === 'ice') {
+      // 用内外两层配色保留清晰的轮廓，小尺寸预览中也能辨认。
       const inset = size * 0.1;
       ctx.fillStyle = colors.detail;
       this.fillRoundRect(ctx, x + inset, y + inset, size - 2 * inset, size - 2 * inset, size * 0.19);
     }
 
-    if (skin === 'bamboo' && index > 0) {
+    if ((skin === 'bamboo' || skin === 'amber') && index > 0) {
       ctx.fillStyle = colors.detail;
       ctx.fillRect(x, y + size * 0.42, size, size * 0.16);
     }
