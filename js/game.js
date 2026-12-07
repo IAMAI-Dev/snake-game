@@ -49,7 +49,7 @@ class SnakeGame {
    * @param {object} config 配置对象（见 config.js）
    * @param {EventBus} events 事件总线（见 events.js）
    * @param {object} [options] 可选的规则扩展
-   * @param {() => boolean} [options.consumeWallProtection] 成功消耗一次撞墙保护时返回 true
+   * @param {(signal: AbortSignal) => boolean | Promise<boolean>} [options.consumeWallProtection] 成功消耗一次撞墙保护时返回 true
    */
   constructor(config, events, { consumeWallProtection } = {}) {
     this.config = config;
@@ -76,6 +76,8 @@ class SnakeGame {
     this.directionQueue = [];
     this.score = 0;
     this.status = GAME_STATUS.READY;
+    this.wallProtectionCheck?.abort();
+    this.wallProtectionCheck = null;
 
     // 本局已吃掉的普通食物数量，用来判断何时尝试放出金苹果
     this.eatenFoodCount = 0;
@@ -123,7 +125,7 @@ class SnakeGame {
 
   /** 推进一步：由主循环按 config.tickInterval 定时调用 */
   update() {
-    if (this.status !== GAME_STATUS.RUNNING) return;
+    if (this.status !== GAME_STATUS.RUNNING || this.wallProtectionCheck) return;
 
     // 1. 高分食物按“步”倒计时：先扣一步，剩余步数归零就从场上消失
     this.countDownBonusFood();
@@ -134,23 +136,43 @@ class SnakeGame {
     }
 
     // 3. 计算蛇头的下一个位置
-    let nextHead = this.getNextHead();
-
-    // 4. 碰撞检测
-    // 扩展点：实现“穿墙模式”时，可在这里把越界坐标取模，而不是直接结束游戏
+    const nextHead = this.getNextHead();
     if (this.isOutOfBounds(nextHead)) {
-      if (!this.consumeWallProtection?.()) {
+      if (!this.consumeWallProtection) {
         this.endGame('wall');
         return;
       }
-
-      // 保护只处理边缘碰撞，另一侧落点仍按通常规则处理。
-      const { gridCols, gridRows } = this.config;
-      nextHead = {
-        x: (nextHead.x + gridCols) % gridCols,
-        y: (nextHead.y + gridRows) % gridRows,
-      };
+      return this.resolveWallCollision(nextHead);
     }
+    this.moveTo(nextHead);
+  }
+
+  async resolveWallCollision(nextHead) {
+    const check = new AbortController();
+    this.wallProtectionCheck = check;
+
+    // 等到确认扣除库存后才穿墙；等待期间跳过额外的游戏步。
+    let protectedByReward = false;
+    try {
+      protectedByReward = await this.consumeWallProtection(check.signal);
+    } catch {
+      // 存档操作失败时按普通撞墙结算。
+    }
+    if (this.wallProtectionCheck !== check) return;
+    this.wallProtectionCheck = null;
+
+    if (!protectedByReward) {
+      this.endGame('wall');
+      return;
+    }
+    const { gridCols, gridRows } = this.config;
+    this.moveTo({
+      x: (nextHead.x + gridCols) % gridCols,
+      y: (nextHead.y + gridRows) % gridRows,
+    });
+  }
+
+  moveTo(nextHead) {
     // 穿墙后的落点也能吃到普通食物或金苹果。
     const eatenNormal = this.food !== null && isSameCell(nextHead, this.food);
     const eatenBonus = this.bonusFood !== null && isSameCell(nextHead, this.bonusFood);

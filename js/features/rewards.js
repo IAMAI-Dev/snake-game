@@ -1,11 +1,12 @@
 const REWARD_STORAGE_KEY = 'snake.rewards.v1';
+const REWARD_DATABASE_NAME = 'snake-rewards';
+const REWARD_STORE_NAME = 'progress';
 
-/** 旧记录缺少字段或内容损坏时，用合法的默认值继续游戏。 */
-function readRewardProgress() {
-  const saved = localStorage.getItem(REWARD_STORAGE_KEY);
+/** 新存档建立前，读取旧版余额、道具和已解锁奖励。 */
+function readLegacyRewardProgress() {
   let record;
   try {
-    record = JSON.parse(saved);
+    record = JSON.parse(localStorage.getItem(REWARD_STORAGE_KEY));
   } catch {
     record = null;
   }
@@ -20,6 +21,47 @@ function readRewardProgress() {
     diamondApples: Number.isSafeInteger(diamondApples) && diamondApples >= 0 ? diamondApples : 0,
     wallpaper: typeof record?.wallpaper === 'string' ? record.wallpaper : null,
   };
+}
+
+function openRewardDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(REWARD_DATABASE_NAME, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(REWARD_STORE_NAME);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function readOrUpdateRewardProgress(database, change, signal) {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const transaction = database.transaction(REWARD_STORE_NAME, change ? 'readwrite' : 'readonly');
+    const store = transaction.objectStore(REWARD_STORE_NAME);
+    const request = store.get(REWARD_STORAGE_KEY);
+    let progress;
+
+    const abort = () => {
+      try {
+        transaction.abort();
+      } catch {
+        // 事务可能已提交，不能撤销。
+      }
+    };
+    signal?.addEventListener('abort', abort, { once: true });
+    transaction.onabort = () => {
+      signal?.removeEventListener('abort', abort);
+      reject(transaction.error ?? signal?.reason ?? new Error('奖励存档事务已取消'));
+    };
+    transaction.oncomplete = () => {
+      signal?.removeEventListener('abort', abort);
+      resolve(progress);
+    };
+    request.onsuccess = () => {
+      // 在同一个 IndexedDB 事务里读取最新状态、扣除库存并保存。
+      progress = request.result ?? readLegacyRewardProgress();
+      if (change?.(progress)) store.put(progress, REWARD_STORAGE_KEY);
+    };
+  });
 }
 
 function createRewardCard(template, reward, renderer) {
@@ -60,6 +102,9 @@ function setupRewards(events, renderer, showRewardSkins) {
   const wallpaperSelect = document.getElementById('wallpaper');
   const defaultWallpaper = wallpaperSelect.value;
   const cards = CONFIG.rewards.map((reward) => createRewardCard(template, reward, renderer));
+  const database = openRewardDatabase();
+  const changes = typeof BroadcastChannel === 'function' ? new BroadcastChannel(REWARD_STORAGE_KEY) : null;
+  let pendingUpdate = Promise.resolve();
   let progress;
   let lastScore = 0;
   let pendingPoints = 0;
@@ -70,24 +115,43 @@ function setupRewards(events, renderer, showRewardSkins) {
     feedback.textContent = message;
   }
 
-  function updateProgress(change) {
-    let changed;
-    try {
-      const next = readRewardProgress();
-      next.points += pendingPoints;
-      changed = change?.(next) ?? false;
-      if (changed || pendingPoints > 0) {
-        // 余额、皮肤和道具一起提交，避免出现已扣分但未发放奖励的记录。
-        localStorage.setItem(REWARD_STORAGE_KEY, JSON.stringify(next));
-        pendingPoints = 0;
+  function updateProgress(change, signal) {
+    // 同一标签页按请求顺序更新待入账积分和界面。
+    pendingUpdate = pendingUpdate.then(async () => {
+      try {
+        let savedPoints = 0;
+        let changed = false;
+        const next = await readOrUpdateRewardProgress(await database, (next) => {
+          savedPoints = pendingPoints;
+          next.points += savedPoints;
+          changed = change?.(next) ?? false;
+          return changed || savedPoints > 0;
+        }, signal);
+        pendingPoints -= savedPoints;
+        showFeedback('');
+        renderProgress(next);
+        if (changed || savedPoints > 0) changes?.postMessage(null);
+        return changed;
+      } catch {
+        if (!signal?.aborted) showFeedback('本地积分暂时无法保存。');
+        return false;
       }
-      progress = next;
-    } catch {
-      showFeedback('本地积分暂时无法保存。');
-      return false;
-    }
+    });
+    return pendingUpdate;
+  }
 
-    showFeedback('');
+  function refreshProgress() {
+    pendingUpdate = pendingUpdate.then(async () => {
+      try {
+        renderProgress(await readOrUpdateRewardProgress(await database));
+      } catch {
+        showFeedback('本地积分暂时无法读取。');
+      }
+    });
+  }
+
+  function renderProgress(next) {
+    progress = next;
     pointsLabel.textContent = String(progress.points);
     diamondAppleLabel.textContent = String(progress.diamondApples);
     showRewardSkins(progress.unlockedRewards);
@@ -106,15 +170,14 @@ function setupRewards(events, renderer, showRewardSkins) {
       button.textContent = owned ? '已兑换' : missingPoints > 0 ? `还差 ${missingPoints} 积分` : '兑换';
       button.setAttribute('aria-label', `${title} ${button.textContent}`);
     }
-    return changed;
   }
 
   for (const { card, title, button, reward } of cards) {
     list.append(card);
     button.disabled = true;
     button.textContent = '兑换';
-    button.addEventListener('click', () => {
-      const redeemed = updateProgress((next) => {
+    button.addEventListener('click', async () => {
+      const redeemed = await updateProgress((next) => {
         if (next.points < reward.cost || next.unlockedRewards.includes(reward.id)) return false;
 
         next.points -= reward.cost;
@@ -132,9 +195,9 @@ function setupRewards(events, renderer, showRewardSkins) {
     });
   }
 
-  wallpaperSelect.addEventListener('change', () => {
+  wallpaperSelect.addEventListener('change', async () => {
     const option = wallpaperSelect.selectedOptions[0];
-    if (!option || option.disabled || !updateProgress((next) => {
+    if (!option || option.disabled || !await updateProgress((next) => {
       if (option.dataset.reward && !next.unlockedRewards.includes(option.dataset.reward)) return false;
       next.wallpaper = option.value;
       return true;
@@ -153,18 +216,17 @@ function setupRewards(events, renderer, showRewardSkins) {
     lastScore = score;
     updateProgress();
   });
-  window.addEventListener('storage', (event) => {
-    if (event.key === REWARD_STORAGE_KEY || event.key === null) updateProgress();
-  });
-  updateProgress();
+  changes?.addEventListener('message', refreshProgress);
+  window.addEventListener('focus', refreshProgress);
+  refreshProgress();
 
-  return function consumeWallProtection() {
-    const consumed = updateProgress((next) => {
+  return async function consumeWallProtection(signal) {
+    const consumed = await updateProgress((next) => {
       if (next.diamondApples === 0) return false;
       next.diamondApples--;
       return true;
-    });
-    if (!consumed) return false;
+    }, signal);
+    if (!consumed || signal?.aborted) return false;
 
     notice.textContent = progress.diamondApples > 0
       ? `钻石苹果已消耗，还剩 ${progress.diamondApples} 个`
