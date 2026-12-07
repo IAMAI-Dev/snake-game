@@ -30,10 +30,10 @@ const CONFIG = {
   rewards: [
     { id: 'amber', type: 'skin', name: '琥珀', cost: 100 },
     { id: 'ice', type: 'skin', name: '冰晶', cost: 200 },
-    { id: 'golden-apple', type: 'goldenApple', name: '金苹果', cost: 50 },
+    { id: 'diamond-apple', type: 'diamondApple', name: '钻石苹果', cost: 50 },
     { id: 'starlight', type: 'wallpaper', name: '星夜', cost: 150 },
   ],
 
-  // 金苹果消耗提示的显示时长（单位：毫秒）
+  // 钻石苹果消耗提示的显示时长（单位：毫秒）
   wallProtectionNoticeDuration: 4500,
 };

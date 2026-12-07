@@ -10,12 +10,14 @@ function readRewardProgress() {
     record = null;
   }
 
+  // 兼容改名前的库存，下一次保存时写入新的字段。
+  const diamondApples = record?.diamondApples ?? record?.goldenApples;
   return {
     points: Number.isSafeInteger(record?.points) && record.points >= 0 ? record.points : 0,
     unlockedRewards: Array.isArray(record?.unlockedRewards)
       ? record.unlockedRewards.filter((id) => typeof id === 'string')
       : [],
-    goldenApples: Number.isSafeInteger(record?.goldenApples) && record.goldenApples >= 0 ? record.goldenApples : 0,
+    diamondApples: Number.isSafeInteger(diamondApples) && diamondApples >= 0 ? diamondApples : 0,
     wallpaper: typeof record?.wallpaper === 'string' ? record.wallpaper : null,
   };
 }
@@ -34,9 +36,9 @@ function createRewardCard(template, reward, renderer) {
     preview.className = 'skin-preview';
     renderer.drawSkinPreview(preview, reward.id);
     art.append(preview);
-  } else if (reward.type === 'goldenApple') {
+  } else if (reward.type === 'diamondApple') {
     const apple = document.createElement('span');
-    apple.className = 'reward-apple';
+    apple.className = 'reward-diamond-apple';
     art.append(apple);
     const description = card.querySelector('.reward-description');
     description.textContent = '自动挡一次撞墙';
@@ -52,7 +54,7 @@ function setupRewards(events, renderer, showRewardSkins) {
   const list = document.querySelector('#reward-shop .reward-list');
   const template = document.getElementById('reward-card-template');
   const pointsLabel = document.getElementById('reward-points');
-  const appleLabel = document.getElementById('golden-apple-count');
+  const diamondAppleLabel = document.getElementById('diamond-apple-count');
   const feedback = document.getElementById('reward-message');
   const notice = document.getElementById('wall-protection-notice');
   const wallpaperSelect = document.getElementById('wallpaper');
@@ -87,7 +89,7 @@ function setupRewards(events, renderer, showRewardSkins) {
 
     showFeedback('');
     pointsLabel.textContent = String(progress.points);
-    appleLabel.textContent = String(progress.goldenApples);
+    diamondAppleLabel.textContent = String(progress.diamondApples);
     showRewardSkins(progress.unlockedRewards);
     for (const option of wallpaperSelect.querySelectorAll('[data-reward]')) {
       option.disabled = !progress.unlockedRewards.includes(option.dataset.reward);
@@ -116,14 +118,14 @@ function setupRewards(events, renderer, showRewardSkins) {
         if (next.points < reward.cost || next.unlockedRewards.includes(reward.id)) return false;
 
         next.points -= reward.cost;
-        if (reward.type === 'goldenApple') next.goldenApples++;
+        if (reward.type === 'diamondApple') next.diamondApples++;
         else next.unlockedRewards.push(reward.id);
         return true;
       });
       if (!redeemed) return;
       showFeedback(`已兑换${title}`);
-      // 新补充的金苹果会让上一次“下次撞墙”提示失效。
-      if (reward.type === 'goldenApple') {
+      // 新补充的钻石苹果会让上一次“下次撞墙”提示失效。
+      if (reward.type === 'diamondApple') {
         clearTimeout(noticeTimer);
         notice.hidden = true;
       }
@@ -158,15 +160,15 @@ function setupRewards(events, renderer, showRewardSkins) {
 
   return function consumeWallProtection() {
     const consumed = updateProgress((next) => {
-      if (next.goldenApples === 0) return false;
-      next.goldenApples--;
+      if (next.diamondApples === 0) return false;
+      next.diamondApples--;
       return true;
     });
     if (!consumed) return false;
 
-    notice.textContent = progress.goldenApples > 0
-      ? `金苹果已消耗，还剩 ${progress.goldenApples} 个`
-      : '金苹果已消耗，下次撞墙将结束游戏';
+    notice.textContent = progress.diamondApples > 0
+      ? `钻石苹果已消耗，还剩 ${progress.diamondApples} 个`
+      : '钻石苹果已消耗，下次撞墙将结束游戏';
     notice.hidden = false;
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => { notice.hidden = true; }, CONFIG.wallProtectionNoticeDuration);
