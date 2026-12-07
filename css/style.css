@@ -92,6 +92,10 @@ body {
   color: var(--color-accent);
 }
 
+.scoreboard-value + .scoreboard-label {
+  margin-left: 12px;
+}
+
 /* 预留的设置区域 */
 .settings {
   display: flex;

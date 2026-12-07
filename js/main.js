@@ -38,6 +38,7 @@
 
   // ---------- 创建核心模块 ----------
   const canvas = document.getElementById('game-canvas');
+  setupBestScore(events);
   const game = new SnakeGame(CONFIG, events);
   const renderer = new Renderer(canvas, CONFIG);
 
