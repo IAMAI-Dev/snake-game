@@ -19,14 +19,7 @@
 
 `main` 分支始终保持可运行，**禁止直接向 `main` 推送代码**。
 
-分支命名：`类型/Issue编号-简短英文描述`
-
-| 示例 | 用途 |
-| --- | --- |
-| `feature/3-pause` | 新功能 |
-| `fix/7-reverse-bug` | 修复 Bug |
-| `docs/9-readme` | 文档 |
-| `style/5-dark-theme` | 纯样式调整 |
+分支命名没有严格格式限制，直接使用**自己名字的拼音**即可（例如 `zhangsan`、`lisi`），不要与 `main` 或其他组员重名。
 
 ```bash
 # 1. 首次获取代码
@@ -37,50 +30,77 @@ cd snake-game
 git checkout main
 git pull origin main
 
-# 3. 新建并切换到自己的分支
-git checkout -b feature/3-pause
+# 3. 新建并切换到自己的分支（以 zhangsan 为例）
+git checkout -b zhangsan
 ```
 
-## 四、Commit 提交规范
+## 四、Commit 提交规范（Conventional Commits）
 
-格式：`类型: 简短描述 (#Issue编号)`
-
-| 类型 | 含义 |
-| --- | --- |
-| `feat` | 新功能 |
-| `fix` | 修复 Bug |
-| `docs` | 文档修改 |
-| `style` | 样式或代码格式（不影响逻辑） |
-| `refactor` | 重构（既不是新功能也不是修 Bug） |
-| `chore` | 杂项（配置、模板等） |
-
-示例：
+本项目遵循 [Conventional Commits（约定式提交）](https://www.conventionalcommits.org/zh-hans/) 规范，格式如下：
 
 ```text
-feat: 增加空格键暂停功能 (#3)
-fix: 修复快速连按方向键导致掉头的问题 (#7)
-docs: 补充 README 中的操作说明 (#9)
+<type>(<scope>): <简短描述> (#Issue编号)
+```
+
+- `type`（必填）：改动类型
+- `scope`（推荐填写）：影响范围 / 模块名，用英文括号包裹，例如 `UI`、`game`、`renderer`、`input`、`config`、`sound`、`docs`；涉及全局或杂项时可省略
+- `简短描述`（必填）：中文动词开头，简明说明做了什么，**冒号后留一个英文空格**，末尾不加句号
+- `(#Issue编号)`（关联 Issue 时填写）：便于在 Gitee 中自动关联记录
+
+### 常用 type
+
+| type | 含义 |
+| --- | --- |
+| `feat` | 新增功能 |
+| `fix` | 修复 Bug |
+| `docs` | 仅修改文档（如 README、CONTRIBUTING） |
+| `style` | 样式调整或代码格式修改（不影响逻辑） |
+| `refactor` | 代码重构（既不是新功能也不是修 Bug） |
+| `perf` | 性能优化 |
+| `chore` | 杂项（配置、模板、合并冲突等） |
+
+### 推荐 scope（对应本项目模块）
+
+| scope | 对应范围 |
+| --- | --- |
+| `game` | 核心玩法逻辑（`js/game.js`） |
+| `UI` | 界面布局、样式、主题、设置控件（`index.html`、`css/style.css`、`js/ui.js`） |
+| `renderer` | Canvas 绘制与动画（`js/renderer.js`） |
+| `input` | 键盘 / 触控输入（`js/input.js`、`js/touch-input.js`） |
+| `config` | 配置参数（`js/config.js`） |
+| `sound` | 音效模块（`js/features/sound.js`） |
+| `docs` | 项目文档与模板（`README.md`、`docs/`、`.gitee/`） |
+
+### 示例
+
+```text
+feat(UI): 添加主题和皮肤切换 (#4)
+feat(game): 增加空格键暂停与继续功能 (#1)
+fix(game): 修复快速连按方向键导致掉头的问题 (#7)
+fix(UI): 修复小屏下画布边框溢出问题 (#8)
+docs(readme): 补充操作说明与运行方式 (#9)
+chore: 合并 main 并解决冲突
 ```
 
 要求：
 
 - **小步提交**：每完成一个可运行的小步骤就提交一次，不要攒成一个巨大的提交。
-- 一个提交只做一件事；描述用中文，说清楚“做了什么”。
+- 一个提交只做一件事；描述说清楚“做了什么”。
 - 提交前用 `git status` / `git diff` 检查，不要提交无关文件。
 
 ```bash
-git add js/features/pause.js index.html
-git commit -m "feat: 增加空格键暂停功能 (#3)"
-git push origin feature/3-pause
+git add js/features/theme.js css/style.css index.html
+git commit -m "feat(UI): 添加主题和皮肤切换 (#4)"
+git push origin zhangsan
 ```
 
 ## 五、Pull Request
 
-1. 推送分支后，在 Gitee 上发起 PR：**源分支** 为你的功能分支，**目标分支** 为 `main`。
+1. 推送分支后，在 Gitee 上发起 PR：**源分支** 为你的个人分支，**目标分支** 为 `main`。
 2. 标题与提交信息格式一致；描述中写明 `关联 Issue：#3`，并按模板说明改动内容和测试方式，最好附截图或 GIF。
 3. 指定至少 **1 名其他组员** 作为审查人。
 4. 根据 Review 意见，在**同一分支**上继续提交修改并推送，PR 会自动更新。
-5. 审查通过后由组长（或审查人）合并，合并后删除功能分支，并关闭对应 Issue。
+5. 审查通过后由组长（或审查人）合并，合并后关闭对应 Issue（后续在个人分支继续开发新功能前，记得先同步 `main`）。
 
 ## 六、Code Review 要点
 
@@ -101,12 +121,12 @@ git push origin feature/3-pause
 ```bash
 git checkout main
 git pull origin main
-git checkout feature/3-pause
+git checkout zhangsan
 git merge main
 # 如有冲突：打开冲突文件，保留双方需要的代码，删除 <<<<<<< ======= >>>>>>> 标记
 git add <冲突文件>
 git commit -m "chore: 合并 main 并解决冲突"
-git push origin feature/3-pause
+git push origin zhangsan
 ```
 
 减少冲突的小技巧：
