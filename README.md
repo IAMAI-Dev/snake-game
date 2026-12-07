@@ -98,7 +98,7 @@ function setupLogger(events) {
 
 1. 在 Issue 中认领或创建任务
 2. 从最新的 `main` 拉出功能分支，如 `feature/3-pause`
-3. 小步提交，提交信息遵循 `类型: 描述 (#Issue号)`
+3. 小步提交，提交信息遵循 Conventional Commits：`type(scope): 描述 (#Issue号)`（如 `feat(UI): 添加深色主题 (#4)`）
 4. 推送分支并发起 Pull Request，至少一名组员 Review 通过后合并
 
 使用 AI 编程助手的同学，请让 AI 先阅读 [AGENTS.md](AGENTS.md)。
