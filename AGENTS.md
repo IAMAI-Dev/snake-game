@@ -38,11 +38,11 @@
 - **事件**（payload 均为 `game.getState()`）：
   - `reset`：重置完成
   - `start`：开始游戏
-  - `eat`：吃到食物（分数已更新）
+  - `eat`：吃到食物（分数已更新），额外字段 `foodType`：`'normal' | 'bonus'`
   - `gameover`：游戏结束，额外字段 `reason`：`'wall' | 'self' | 'win'`
   新增事件请在 `js/events.js` 顶部注释中登记。
 - **配置**：`CONFIG.tickInterval` 每帧读取，修改即生效；修改 `gridCols` / `gridRows` / `cellSize` 后需调用 `game.reset()` 与 `renderer.resize()`。
-- **主题**：Canvas 颜色来自 CSS 变量 `--color-board`、`--color-grid`、`--color-snake`、`--color-snake-head`、`--color-food`；修改变量后调用 `renderer.loadTheme()`。
+- **主题**：Canvas 颜色来自 CSS 变量 `--color-board`、`--color-grid`、`--color-snake`、`--color-snake-head`、`--color-food`、`--color-bonus-food`；修改变量后调用 `renderer.loadTheme()`。
 
 ## 预留扩展点
 
