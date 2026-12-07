@@ -17,6 +17,7 @@
   --color-snake: #3fb68b;
   --color-snake-head: #2a8f6a;
   --color-food: #ef5a5a;
+  --color-bonus-food: #f5a623; /* 高分食物（金苹果） */
 
   --radius-lg: 16px;
   --radius-md: 10px;
