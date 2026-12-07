@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>贪吃蛇 Snake</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="app">
+    <!-- 顶部：标题与得分 -->
+    <header class="header">
+      <h1 class="title">Snake</h1>
+      <div class="scoreboard">
+        <span class="scoreboard-label">得分</span>
+        <span id="score" class="scoreboard-value">0</span>
+      </div>
+    </header>
+
+    <!-- 预留：后续的设置控件（主题、难度、地图尺寸等）放在这里，有内容后去掉 hidden -->
+    <section id="settings" class="settings" hidden></section>
+
+    <!-- 游戏区域：Canvas 画布 + HTML 遮罩层（开始 / 结束提示） -->
+    <div class="board">
+      <canvas id="game-canvas" class="board-canvas"></canvas>
+      <div id="overlay" class="overlay">
+        <p id="overlay-title" class="overlay-title">贪吃蛇</p>
+        <p id="overlay-message" class="overlay-message">按 空格键 或 方向键 开始</p>
+        <button id="start-button" class="button" type="button">开始游戏</button>
+      </div>
+    </div>
+
+    <footer class="hint">
+      方向键 / WASD 控制方向 · 空格 / 回车 开始或重新开始
+    </footer>
+  </main>
+
+  <!--
+    脚本加载顺序很重要：被依赖的文件必须先加载。
+    新增功能脚本请放在 main.js 之前，每个文件单独一行。
+  -->
+  <script src="js/config.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/input.js"></script>
+  <!-- 新增功能脚本放在这里 -->
+  <script src="js/main.js"></script>
+</body>
+</html>

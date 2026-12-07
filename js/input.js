@@ -1,0 +1,44 @@
+/**
+ * 键盘输入
+ *
+ * 把按键转换为“方向”或“确认”两类动作，再交给 main.js 处理。
+ * 使用 event.code（物理按键），不受中文输入法和大小写影响。
+ * 扩展点：实现移动端触控 / 滑动操作时，可新建 touch-input.js，调用同样的回调。
+ */
+
+// 按键 → 方向
+const KEY_DIRECTION_MAP = Object.freeze({
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  KeyW: 'up',
+  KeyS: 'down',
+  KeyA: 'left',
+  KeyD: 'right',
+});
+
+// 用于“开始 / 重新开始”的按键
+const CONFIRM_KEYS = Object.freeze(['Space', 'Enter']);
+
+/**
+ * 绑定键盘事件
+ * @param {object} handlers
+ * @param {(direction: string) => void} handlers.onDirection 按下方向键时调用
+ * @param {() => void} handlers.onConfirm 按下确认键时调用
+ */
+function bindKeyboard({ onDirection, onConfirm }) {
+  window.addEventListener('keydown', (event) => {
+    const direction = KEY_DIRECTION_MAP[event.code];
+    if (direction) {
+      event.preventDefault(); // 阻止方向键滚动页面
+      onDirection(direction);
+      return;
+    }
+
+    if (CONFIRM_KEYS.includes(event.code)) {
+      event.preventDefault(); // 阻止空格滚动页面 / 重复触发按钮点击
+      onConfirm();
+    }
+  });
+}

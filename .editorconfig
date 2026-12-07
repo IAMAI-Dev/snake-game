@@ -1,0 +1,14 @@
+# 统一不同成员、不同编辑器的基础格式，减少无意义的 diff
+# 大多数编辑器原生支持或可安装 EditorConfig 插件：https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+trim_trailing_whitespace = false
