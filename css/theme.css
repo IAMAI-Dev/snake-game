@@ -1,0 +1,78 @@
+/* ==========================================================================
+   多主题支持（深色模式 / 护眼绿模式）
+   ========================================================================== */
+
+/* 深色模式 Dark */
+[data-theme="dark"] {
+  --color-bg: #121214;
+  --color-surface: #1e1e24;
+  --color-text: #e6edf3;
+  --color-muted: #8b949e;
+  --color-accent: #2ea043;
+
+  /* 游戏画布配色 */
+  --color-board: #161b22;
+  --color-grid: #21262d;
+  --color-board-border: #30363d;
+  --color-snake: #3fb950;
+  --color-snake-head: #56d364;
+  --color-food: #f85149;
+}
+
+[data-theme="dark"] .overlay {
+  background: rgba(22, 27, 34, 0.85);
+  color: #e6edf3;
+}
+
+[data-theme="dark"] .theme-select {
+  background: #21262d;
+  color: #e6edf3;
+  border-color: #30363d;
+}
+
+/* 护眼模式 Eye Protection (Green) */
+[data-theme="green"] {
+  --color-bg: #e8f5e9;
+  --color-surface: #ffffff;
+  --color-text: #2e7d32;
+  --color-muted: #81c784;
+  --color-accent: #388e3c;
+
+  /* 游戏画布配色 */
+  --color-board: #c8e6c9;
+  --color-grid: #a5d6a7;
+  --color-board-border: #81c784;
+  --color-snake: #2e7d32;
+  --color-snake-head: #1b5e20;
+  --color-food: #e53935;
+}
+
+[data-theme="green"] .overlay {
+  background: rgba(200, 230, 201, 0.85);
+  color: #1b5e20;
+}
+
+/* 设置项控件基础样式 */
+.settings-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.theme-select {
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-board-border);
+  border-radius: var(--radius-md);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.theme-select:focus {
+  border-color: var(--color-accent);
+}

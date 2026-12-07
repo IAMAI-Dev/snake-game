@@ -41,6 +41,11 @@
   const game = new SnakeGame(CONFIG, events);
   const renderer = new Renderer(canvas, CONFIG);
 
+  // 初始化多主题切换功能 (#IL11ME)
+  if (typeof setupTheme === 'function') {
+    setupTheme(renderer);
+  }
+
   // ---------- 绑定输入 ----------
   bindKeyboard({
     onDirection(direction) {
