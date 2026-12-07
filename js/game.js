@@ -27,6 +27,7 @@ const OPPOSITE_DIRECTIONS = Object.freeze({
 const GAME_STATUS = Object.freeze({
   READY: 'ready', // 准备中，等待开始
   RUNNING: 'running', // 进行中
+  PAUSED: 'paused', // 暂停中
   OVER: 'over', // 已结束
 });
 
@@ -74,12 +75,26 @@ class SnakeGame {
 
   /** 开始游戏；如果游戏已结束，则先重置再开始 */
   start() {
-    if (this.status === GAME_STATUS.RUNNING) return;
+    if (this.status === GAME_STATUS.RUNNING || this.status === GAME_STATUS.PAUSED) return;
     if (this.status === GAME_STATUS.OVER) {
       this.reset();
     }
     this.status = GAME_STATUS.RUNNING;
     this.events.emit('start', this.getState());
+  }
+
+  /** 暂停当前游戏 */
+  pause() {
+    if (this.status !== GAME_STATUS.RUNNING) return;
+    this.status = GAME_STATUS.PAUSED;
+    this.events.emit('pause', this.getState());
+  }
+
+  /** 继续暂停中的游戏 */
+  resume() {
+    if (this.status !== GAME_STATUS.PAUSED) return;
+    this.status = GAME_STATUS.RUNNING;
+    this.events.emit('resume', this.getState());
   }
 
   /**

@@ -7,6 +7,8 @@
  * 当前会触发的事件（payload 均为 game.getState() 的返回值）：
  *   - 'reset'    游戏被重置，回到准备状态
  *   - 'start'    游戏开始
+ *   - 'pause'    游戏暂停
+ *   - 'resume'   游戏继续
  *   - 'eat'      蛇吃到食物（此时分数已经增加）
  *   - 'gameover' 游戏结束，payload 额外带有 reason 字段：'wall' | 'self' | 'win'
  */
