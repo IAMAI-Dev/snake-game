@@ -275,3 +275,37 @@ body {
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(46, 204, 113, 0.6);
 }
+/* ====== 窄屏手机适配 ====== */
+@media (max-width: 500px) {
+  /* 缩减卡片的内边距，让整体变矮 */
+  .menu-card {
+    padding: 20px 15px; 
+    width: 95%;
+  }
+  
+  /* 减小标题字号 */
+  .overlay-title {
+    font-size: 1.8rem;
+    margin-bottom: 12px;
+  }
+  
+  /* 缩减操作说明的间距和字号 */
+  .instructions {
+    padding: 10px;
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  
+  /* 减小提示文字的外边距 */
+  .overlay-message {
+    margin-bottom: 12px;
+    font-size: 1rem;
+  }
+  
+  /* 把按钮改小一点点，确保绝对能显示 */
+  .button {
+    padding: 10px 30px;
+    font-size: 1.1rem;
+  }
+}
