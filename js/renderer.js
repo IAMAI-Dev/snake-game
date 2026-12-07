@@ -49,6 +49,7 @@ class Renderer {
       snake: read('--color-snake'),
       snakeHead: read('--color-snake-head'),
       food: read('--color-food'),
+      bonusFood: read('--color-bonus-food'),
     };
   }
 
@@ -57,6 +58,9 @@ class Renderer {
     this.drawBoard();
     if (state.food) {
       this.drawFood(state.food);
+    }
+    if (state.bonusFood) {
+      this.drawBonusFood(state.bonusFood);
     }
     this.drawSnake(state.snake);
   }
@@ -96,6 +100,48 @@ class Renderer {
     ctx.fillStyle = this.colors.food;
     ctx.beginPath();
     ctx.arc(centerX, centerY, cellSize * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /**
+   * 绘制高分食物（金苹果）：外圈光晕 + 实心五角星
+   * 全部用 Canvas 绘制，不引入任何图片素材
+   */
+  drawBonusFood(bonusFood) {
+    const { ctx } = this;
+    const { cellSize } = this.config;
+    const centerX = bonusFood.x * cellSize + cellSize / 2;
+    const centerY = bonusFood.y * cellSize + cellSize / 2;
+
+    // 1. 光晕：淡色大圆，让金苹果在网格中更醒目
+    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = this.colors.bonusFood;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, cellSize * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // 2. 五角星：外顶点与外顶点之间插入一个内顶点
+    // 星形的可见面积远小于外接圆，半径要比普通食物更大才够醒目，同时不超出格子
+    const outerRadius = cellSize * 0.46;
+    const innerRadius = cellSize * 0.19;
+    const spikes = 5;
+
+    ctx.fillStyle = this.colors.bonusFood;
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const radius = i % 2 === 0 ? outerRadius : innerRadius;
+      // 减 Math.PI / 2 让第一个顶点朝正上方，星星才是正立的
+      const angle = (Math.PI / spikes) * i - Math.PI / 2;
+      const x = centerX + Math.cos(angle) * radius;
+      const y = centerY + Math.sin(angle) * radius;
+      if (i === 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+    }
+    ctx.closePath();
     ctx.fill();
   }
 
