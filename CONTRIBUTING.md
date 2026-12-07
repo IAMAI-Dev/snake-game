@@ -19,14 +19,7 @@
 
 `main` 分支始终保持可运行，**禁止直接向 `main` 推送代码**。
 
-分支命名：`类型/Issue编号-简短英文描述`
-
-| 示例 | 用途 |
-| --- | --- |
-| `feature/3-pause` | 新功能 |
-| `fix/7-reverse-bug` | 修复 Bug |
-| `docs/9-readme` | 文档 |
-| `style/5-dark-theme` | 纯样式调整 |
+分支命名没有严格格式限制，直接使用**自己名字的拼音**即可（例如 `zhangsan`、`lisi`），不要与 `main` 或其他组员重名。
 
 ```bash
 # 1. 首次获取代码
@@ -37,8 +30,8 @@ cd snake-game
 git checkout main
 git pull origin main
 
-# 3. 新建并切换到自己的分支
-git checkout -b feature/3-pause
+# 3. 新建并切换到自己的分支（以 zhangsan 为例）
+git checkout -b zhangsan
 ```
 
 ## 四、Commit 提交规范（Conventional Commits）
@@ -98,16 +91,16 @@ chore: 合并 main 并解决冲突
 ```bash
 git add js/features/theme.js css/style.css index.html
 git commit -m "feat(UI): 添加主题和皮肤切换 (#4)"
-git push origin feature/4-theme
+git push origin zhangsan
 ```
 
 ## 五、Pull Request
 
-1. 推送分支后，在 Gitee 上发起 PR：**源分支** 为你的功能分支，**目标分支** 为 `main`。
+1. 推送分支后，在 Gitee 上发起 PR：**源分支** 为你的个人分支，**目标分支** 为 `main`。
 2. 标题与提交信息格式一致；描述中写明 `关联 Issue：#3`，并按模板说明改动内容和测试方式，最好附截图或 GIF。
 3. 指定至少 **1 名其他组员** 作为审查人。
 4. 根据 Review 意见，在**同一分支**上继续提交修改并推送，PR 会自动更新。
-5. 审查通过后由组长（或审查人）合并，合并后删除功能分支，并关闭对应 Issue。
+5. 审查通过后由组长（或审查人）合并，合并后关闭对应 Issue（后续在个人分支继续开发新功能前，记得先同步 `main`）。
 
 ## 六、Code Review 要点
 
@@ -128,12 +121,12 @@ git push origin feature/4-theme
 ```bash
 git checkout main
 git pull origin main
-git checkout feature/3-pause
+git checkout zhangsan
 git merge main
 # 如有冲突：打开冲突文件，保留双方需要的代码，删除 <<<<<<< ======= >>>>>>> 标记
 git add <冲突文件>
 git commit -m "chore: 合并 main 并解决冲突"
-git push origin feature/3-pause
+git push origin zhangsan
 ```
 
 减少冲突的小技巧：

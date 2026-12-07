@@ -97,7 +97,7 @@ function setupLogger(events) {
 请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。简要流程：
 
 1. 在 Issue 中认领或创建任务
-2. 从最新的 `main` 拉出功能分支，如 `feature/3-pause`
+2. 从最新的 `main` 拉出自己的分支（直接用自己名字的拼音命名，如 `zhangsan`）
 3. 小步提交，提交信息遵循 Conventional Commits：`type(scope): 描述 (#Issue号)`（如 `feat(UI): 添加深色主题 (#4)`）
 4. 推送分支并发起 Pull Request，至少一名组员 Review 通过后合并
 
