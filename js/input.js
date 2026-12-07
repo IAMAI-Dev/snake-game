@@ -29,8 +29,9 @@ const CONFIRM_KEYS = Object.freeze(['Space', 'Enter']);
  */
 function bindKeyboard({ onDirection, onConfirm }) {
   window.addEventListener('keydown', (event) => {
-    // 壁纸下拉菜单使用浏览器原生的方向键和确认键。
-    if (event.target instanceof HTMLSelectElement) return;
+    // 下拉框保留原生方向键和确认键，WASD 仍交给游戏。
+    if (event.target instanceof HTMLSelectElement &&
+      (event.code.startsWith('Arrow') || CONFIRM_KEYS.includes(event.code))) return;
 
     const direction = KEY_DIRECTION_MAP[event.code];
     if (direction) {
