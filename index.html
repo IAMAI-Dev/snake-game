@@ -23,6 +23,8 @@
         <div class="scoreboard">
           <span class="scoreboard-label">本局得分</span>
           <span id="score" class="scoreboard-value">0</span>
+          <span class="scoreboard-label">最高分</span>
+          <span id="best-score" class="scoreboard-value">0</span>
         </div>
       </div>
     </header>
@@ -84,10 +86,10 @@
     <h1 id="overlay-title" class="overlay-title">贪吃蛇大作战</h1>
     
     <div class="instructions">
-      <p><strong>🎮 操作说明</strong></p>
-      <p>移动：<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></p>
-      <p>暂停/继续：<kbd>Esc</kbd></p>
-    </div>
+  <p><strong>🐍 游戏规则</strong></p>
+  <p>吃掉苹果，身体就会变长。</p>
+  <p>小心不要撞到墙壁，也不要咬到自己的尾巴哦！</p>
+</div>
 
     <p id="overlay-message" class="overlay-message">准备好刷新最高分了吗？</p>
     <button id="start-button" class="button" type="button">开始游戏</button>
@@ -96,7 +98,7 @@
     </div>
 
     <footer class="hint">
-      方向键 / WASD 控制方向 · 空格 / 回车 开始或重新开始
+      方向键 / WASD 控制方向 · 空格 / 回车 开始或重新开始 · P / Esc 暂停或继续
     </footer>
   </main>
 
@@ -113,6 +115,7 @@
   <!-- 新增功能脚本放在这里 -->
   <script src="js/features/skin.js"></script>
   <script src="js/features/rewards.js"></script>
+  <script src="js/features/best-score.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

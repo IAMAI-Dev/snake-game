@@ -19,12 +19,21 @@
 
   events.on('reset', (state) => {
     ui.updateScore(state.score);
-    ui.showOverlay('贪吃蛇大作战', '准备好刷新最高分了吗？', '开始游戏');
+    ui.showOverlay('贪吃蛇大作战', '准备好刷新最高分了吗', '开始游戏');
   });
 
   events.on('start', () => {
     ui.hideOverlay();
     lastTickTime = performance.now(); // 从开始时刻重新计时，避免第一步来得太快
+  });
+
+  events.on('pause', () => {
+    ui.showOverlay('已暂停', '按 P 或 Esc 继续', '继续游戏');
+  });
+
+  events.on('resume', () => {
+    ui.hideOverlay();
+    lastTickTime = performance.now(); // 恢复时重新计时，避免暂停时间造成连续移动
   });
 
   events.on('eat', (state) => {
@@ -38,6 +47,7 @@
 
   // ---------- 创建核心模块 ----------
   const canvas = document.getElementById('game-canvas');
+  setupBestScore(events); // 必须在创建 SnakeGame 之前订阅，游戏构造时会触发一次 'reset'
   const renderer = new Renderer(canvas, CONFIG);
   const showRewardSkins = setupSkinPicker(document.getElementById('skin-picker'), renderer, CONFIG.rewards);
   const consumeWallProtection = setupRewards(events, renderer, showRewardSkins);
@@ -55,9 +65,22 @@
     onConfirm() {
       game.start(); // 游戏进行中时调用无效果；结束后调用会自动重置并开始
     },
+    onPause() {
+      if (game.status === GAME_STATUS.RUNNING) {
+        game.pause();
+      } else if (game.status === GAME_STATUS.PAUSED) {
+        game.resume();
+      }
+    },
   });
 
-  ui.onStartClick(() => game.start());
+  ui.onStartClick(() => {
+    if (game.status === GAME_STATUS.PAUSED) {
+      game.resume();
+    } else {
+      game.start();
+    }
+  });
 
   // ---------- 主循环 ----------
   // requestAnimationFrame 负责每帧绘制；游戏逻辑按 CONFIG.tickInterval 定时推进
