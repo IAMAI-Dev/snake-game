@@ -29,11 +29,17 @@
       </div>
     </header>
 
-    <!-- 设置区域：地图尺寸切换（小 / 中 / 大）+ 蛇皮肤 + 奖励兑换
-         地图尺寸按钮由 js/features/map-size.js 根据配置生成 -->
+    <!-- 设置区域：地图尺寸 / 难度下拉框 + 蛇皮肤 + 奖励兑换
+         下拉框选项由 js/features/ 下对应脚本生成 -->
     <section id="settings" class="settings" aria-label="游戏设置" hidden>
-      <span class="settings-label">地图尺寸</span>
-      <div id="map-size-options" class="segmented" role="group" aria-label="地图尺寸"></div>
+      <div class="settings-group">
+        <label class="settings-label" for="map-size-select">地图尺寸</label>
+        <select id="map-size-select" class="settings-select"></select>
+      </div>
+      <div class="settings-group">
+        <label class="settings-label" for="difficulty-select">难度</label>
+        <select id="difficulty-select" class="settings-select"></select>
+      </div>
 
       <fieldset class="skin-picker" id="skin-picker">
         <legend>蛇的皮肤</legend>
@@ -92,7 +98,7 @@
     <div class="instructions">
   <p><strong>🐍 游戏规则</strong></p>
   <p>吃掉苹果，身体就会变长。</p>
-  <p>小心不要撞到墙壁，也不要咬到自己的尾巴哦！</p>
+  <p>低等可穿墙，中等撞墙结束，高等有障碍物；地狱会移动障碍物，并出现加速 / 缩短果实。</p>
 </div>
 
     <p id="overlay-message" class="overlay-message">准备好刷新最高分了吗？</p>
@@ -120,6 +126,7 @@
   <script src="js/features/skin.js"></script>
   <script src="js/features/rewards.js"></script>
   <script src="js/features/map-size.js"></script>
+  <script src="js/features/difficulty.js"></script>
   <script src="js/features/best-score.js"></script>
   <script src="js/main.js"></script>
 </body>

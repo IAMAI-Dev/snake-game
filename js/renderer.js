@@ -48,6 +48,10 @@ class Renderer {
       grid: read('--color-grid'),
       food: read('--color-food'),
       bonusFood: read('--color-bonus-food'),
+      obstacle: read('--color-obstacle'),
+      speedFood: read('--color-speed-food'),
+      shrinkFood: read('--color-shrink-food'),
+      specialMark: read('--color-special-mark'),
     };
 
     this.skinColors = {
@@ -88,11 +92,16 @@ class Renderer {
   /** 绘制一帧 */
   draw(state) {
     this.drawBoard();
+    // 障碍物画在食物和蛇下面，避免挡住蛇头
+    this.drawObstacles(state.obstacles);
     if (state.food) {
       this.drawFood(state.food);
     }
     if (state.bonusFood) {
       this.drawBonusFood(state.bonusFood);
+    }
+    if (state.specialFood) {
+      this.drawSpecialFood(state.specialFood);
     }
     this.drawSnake(this.ctx, state.snake, state.direction, this.config.cellSize, this.skin);
   }
@@ -103,10 +112,29 @@ class Renderer {
     const ratio = window.devicePixelRatio || 1;
     canvas.width = 4 * cellSize * ratio;
     canvas.height = 2 * cellSize * ratio;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext("2d");
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const sample = [{ x: 3, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
     this.drawSnake(ctx, sample, 'right', cellSize, skin);
+  }
+
+  /** 绘制障碍物：用与蛇身不同的深色圆角方块表示 */
+  drawObstacles(obstacles) {
+    if (!obstacles || obstacles.length === 0) return;
+    obstacles.forEach((obstacle) => this.drawCell(obstacle, this.colors.obstacle));
+  }
+
+  /** 在指定格子内绘制一个带内边距的圆角方块（障碍物等静态元素使用） */
+  drawCell(cell, color) {
+    const { ctx } = this;
+    const { cellSize } = this.config;
+    const padding = 1.5;
+    const x = cell.x * cellSize + padding;
+    const y = cell.y * cellSize + padding;
+    const size = cellSize - padding * 2;
+
+    ctx.fillStyle = color;
+    this.fillRoundRect(ctx, x, y, size, size, cellSize * 0.25);
   }
 
   /** 绘制背景与网格线 */
@@ -189,12 +217,50 @@ class Renderer {
     ctx.fill();
   }
 
+  /**
+   * 绘制特殊果实：蓝色圆底 + 白色闪电表示加速，紫色圆底 + 白色减号表示缩短
+   * 全部用 Canvas 绘制，不引入图片素材
+   */
+  drawSpecialFood(food) {
+    const { ctx } = this;
+    const { cellSize } = this.config;
+    const centerX = food.x * cellSize + cellSize / 2;
+    const centerY = food.y * cellSize + cellSize / 2;
+    const isSpeed = food.type === FOOD_TYPE.SPEED;
+
+    ctx.fillStyle = isSpeed ? this.colors.speedFood : this.colors.shrinkFood;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, cellSize * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = this.colors.specialMark;
+    if (isSpeed) {
+      // 闪电图案
+      const s = cellSize;
+      ctx.beginPath();
+      ctx.moveTo(centerX + s * 0.04, centerY - s * 0.2);
+      ctx.lineTo(centerX - s * 0.12, centerY + s * 0.02);
+      ctx.lineTo(centerX - s * 0.01, centerY + s * 0.02);
+      ctx.lineTo(centerX - s * 0.05, centerY + s * 0.2);
+      ctx.lineTo(centerX + s * 0.14, centerY - s * 0.03);
+      ctx.lineTo(centerX + s * 0.03, centerY - s * 0.03);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // 减号图案
+      const width = cellSize * 0.32;
+      const height = cellSize * 0.09;
+      this.fillRoundRect(ctx, centerX - width / 2, centerY - height / 2, width, height, height / 2);
+    }
+  }
+
   /** 在游戏或预览画布上绘制同一套蛇身造型。 */
   drawSnake(ctx, snake, direction, cellSize, skin) {
     const colors = this.skinColors[skin];
     const size = cellSize * 0.875;
     const padding = (cellSize - size) / 2;
 
+    // 倒序绘制，保证蛇头画在最上层
     for (let i = snake.length - 1; i >= 0; i--) {
       const { x, y } = snake[i];
       this.drawSkinCell(ctx, x * cellSize + padding, y * cellSize + padding, size, skin, colors, i);
