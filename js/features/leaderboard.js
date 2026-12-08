@@ -33,6 +33,7 @@ function setupLeaderboard(events, options) {
   const openButton = document.getElementById('leaderboard-button');
   const closeButton = document.getElementById('leaderboard-close');
   const clearButton = document.getElementById('leaderboard-clear');
+  const startButton = document.getElementById('start-button');
 
   // 任何一个元素缺失都直接返回，避免一个模块报错拖垮整个游戏
   if (!panel || !listElement || !formElement || !nameInput) {
@@ -134,6 +135,9 @@ function setupLeaderboard(events, options) {
     currentMode = mode;
     pauseGame(); // 浏览榜单时不应该让蛇在背后继续跑
     panel.classList.remove('is-hidden');
+    // 禁用底下的“开始 / 重新开始”按钮：否则 Shift+Tab 能把焦点移到面板背后，
+    // 回车会触发它并让游戏在面板打开时被恢复
+    if (startButton) startButton.disabled = true;
     formElement.hidden = mode !== 'submit';
 
     if (mode === 'submit' && pendingResult) {
@@ -152,6 +156,7 @@ function setupLeaderboard(events, options) {
   /** 关闭面板；未保存的成绩直接丢弃 */
   function closePanel() {
     panel.classList.add('is-hidden');
+    if (startButton) startButton.disabled = false;
     formElement.hidden = true;
     pendingResult = null;
     currentMode = 'list';
@@ -244,6 +249,7 @@ function setupLeaderboard(events, options) {
     pausedByPanel = false;
     // 新的一局开始，收起可能还开着的面板
     panel.classList.add('is-hidden');
+    if (startButton) startButton.disabled = false;
     formElement.hidden = true;
     pendingResult = null;
     releaseFocus();
