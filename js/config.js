@@ -26,6 +26,8 @@ const CONFIG = {
 
   // 蛇每移动一格的时间间隔（单位：毫秒），数值越小速度越快
   tickInterval: 120,
+  boostHoldMs: 250, // 方向键按住多久才开始加速
+  boostTickInterval: 80, // 加速时的移动间隔（毫秒）
 
   // 蛇的初始长度与初始方向（可选值：up / down / left / right）
   initialLength: 3,

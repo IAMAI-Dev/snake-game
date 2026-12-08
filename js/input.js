@@ -25,16 +25,22 @@ const PAUSE_KEYS = Object.freeze(['KeyP', 'Escape']);
 /**
  * 绑定键盘事件
  * @param {object} handlers
- * @param {(direction: string) => void} handlers.onDirection 按下方向键时调用
+ * @param {(direction: string) => boolean} handlers.onDirection 按下方向键时调用，返回是否正在游戏中
  * @param {() => void} handlers.onConfirm 按下确认键时调用
  * @param {() => void} handlers.onPause 按下暂停键时调用
  */
 function bindKeyboard({ onDirection, onConfirm, onPause }) {
+  const heldKeys = new Map();
+  const clearHeldKeys = () => heldKeys.clear();
+
   window.addEventListener('keydown', (event) => {
     const direction = KEY_DIRECTION_MAP[event.code];
     if (direction) {
       event.preventDefault(); // 阻止方向键滚动页面
-      onDirection(direction);
+      // 系统自动重复不改变转向队列，也不重置长按计时。
+      if (!event.repeat && onDirection(direction)) {
+        heldKeys.set(event.code, performance.now());
+      }
       return;
     }
 
@@ -50,4 +56,22 @@ function bindKeyboard({ onDirection, onConfirm, onPause }) {
       onPause();
     }
   });
+
+  window.addEventListener('keyup', (event) => heldKeys.delete(event.code));
+  window.addEventListener('blur', clearHeldKeys);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearHeldKeys();
+  });
+
+  return {
+    clearHeldKeys,
+    isBoosting(direction, now) {
+      for (const [code, pressedAt] of heldKeys) {
+        if (KEY_DIRECTION_MAP[code] === direction && now - pressedAt >= CONFIG.boostHoldMs) {
+          return true;
+        }
+      }
+      return false;
+    },
+  };
 }
