@@ -44,9 +44,6 @@
   // ---------- 设置：地图尺寸切换（小 / 中 / 大） ----------
   setupMapSize(game, renderer, CONFIG);
 
-  // ---------- 设置：游戏难度切换（简单 / 普通 / 困难） ----------
-  setupDifficulty(CONFIG);
-
   // ---------- 绑定输入 ----------
   bindKeyboard({
     onDirection(direction) {

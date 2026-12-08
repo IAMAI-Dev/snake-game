@@ -7,21 +7,13 @@
  *   - gridCols / gridRows / cellSize 修改后需调用 game.reset() 和 renderer.resize()。
  *
  * 地图尺寸预设：小 / 中 / 大。只调整列数与行数，格子边长 cellSize 保持不变；
- * 难度预设：简单 / 普通 / 困难。只调整 tickInterval（毫秒 / 格），数值越小蛇越快。
- * 设置区的切换按钮分别由 js/features/map-size.js、js/features/difficulty.js
- * 根据预设自动生成，以后要增加尺寸或难度，只需在对应预设里补一项。
+ * 设置区的切换按钮由 js/features/map-size.js 根据这份配置自动生成，
+ * 以后想增加“超大”等尺寸，只需在 MAP_SIZE_PRESETS 里补一项。
  */
 const MAP_SIZE_PRESETS = Object.freeze({
   small: { label: '小', gridCols: 16, gridRows: 16 },
   medium: { label: '中', gridCols: 20, gridRows: 20 },
   large: { label: '大', gridCols: 28, gridRows: 28 },
-});
-
-// 难度只影响移动速度：tickInterval 越大，蛇每走一格等待越久
-const DIFFICULTY_PRESETS = Object.freeze({
-  easy: { label: '简单', tickInterval: 180 },
-  normal: { label: '普通', tickInterval: 120 },
-  hard: { label: '困难', tickInterval: 80 },
 });
 
 const CONFIG = {
@@ -32,8 +24,8 @@ const CONFIG = {
   // 每个格子的边长（单位：像素）
   cellSize: 24,
 
-  // 蛇每移动一格的时间间隔（单位：毫秒），数值越小速度越快；默认“普通”难度
-  tickInterval: DIFFICULTY_PRESETS.normal.tickInterval,
+  // 蛇每移动一格的时间间隔（单位：毫秒），数值越小速度越快
+  tickInterval: 120,
 
   // 蛇的初始长度与初始方向（可选值：up / down / left / right）
   initialLength: 3,
