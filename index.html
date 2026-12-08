@@ -28,21 +28,23 @@
     <div class="board">
       <canvas id="game-canvas" class="board-canvas"></canvas>
       <div id="overlay" class="overlay">
-  <div class="menu-card">
-    <h1 id="overlay-title" class="overlay-title">贪吃蛇大作战</h1>
-    
-    <div class="instructions">
-  <p><strong>🐍 游戏规则</strong></p>
-  <p>吃掉苹果，身体就会变长。</p>
-  <p>小心不要撞到墙壁，也不要咬到自己的尾巴哦！</p>
-</div>
+        <div class="menu-card">
+          <h1 id="overlay-title" class="overlay-title">贪吃蛇大作战</h1>
 
-    <p id="overlay-message" class="overlay-message">准备好刷新最高分了吗？</p>
-    <button id="start-button" class="button" type="button">开始游戏</button>
-    <!-- 游戏结束进入前 10 名时出现，点开排行榜弹窗填写昵称 -->
-    <button id="leaderboard-save-button" class="button button--ghost button--small" type="button" hidden>保存成绩到排行榜</button>
-  </div>
-</div>
+          <div class="instructions">
+            <p><strong>🐍 游戏规则</strong></p>
+            <p>吃掉苹果，身体就会变长。</p>
+            <p>小心不要撞到墙壁，也不要咬到自己的尾巴哦！</p>
+          </div>
+
+          <p id="overlay-message" class="overlay-message">准备好刷新最高分了吗？</p>
+          <!-- 本局分数不够进榜时由 js/features/leaderboard.js 填入提示 -->
+          <p id="leaderboard-hint" class="leaderboard-hint" role="status" hidden></p>
+          <button id="start-button" class="button" type="button">开始游戏</button>
+          <!-- 游戏结束进入前 10 名时出现，点开排行榜弹窗填写昵称 -->
+          <button id="leaderboard-save-button" class="button button--ghost button--small" type="button" hidden>保存成绩到排行榜</button>
+        </div>
+      </div>
 
       <!-- 排行榜：默认隐藏，由 js/features/leaderboard.js 控制；样式与游戏结束弹窗一致 -->
       <div id="leaderboard" class="overlay leaderboard is-hidden" tabindex="-1" data-ignore-keys>

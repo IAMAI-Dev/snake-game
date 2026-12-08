@@ -315,6 +315,21 @@ body {
   }
 }
 
+/* 结束遮罩上的“未进榜”说明：由排行榜模块按本局分数与门槛填写 */
+.leaderboard-hint {
+  margin: -8px 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+@media (max-width: 500px) {
+  .leaderboard-hint {
+    margin: -4px 0 10px;
+    font-size: 12px;
+  }
+}
+
 /* ==========================================================================
    排行榜（对应 js/features/leaderboard.js）
    ========================================================================== */
@@ -377,6 +392,17 @@ body {
   font-size: 14px;
   color: var(--color-text);
   text-align: left;
+}
+
+/* 提交昵称时表单占掉一截高度：列表最多露 4 行，其余滚动查看 */
+.leaderboard.is-submit .leaderboard-list {
+  max-height: 208px;
+}
+
+/* 列表内容超出可视高度时底部渐隐，提示还能往下滚，不像数据被截断 */
+.leaderboard-list.is-scrollable {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
 }
 
 .leaderboard-item {

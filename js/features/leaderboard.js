@@ -4,7 +4,8 @@
  * 把每一局的成绩保存在 localStorage 中，最多展示前 N 名。
  * 只通过事件总线接入：
  *   - start    记录开局时间，用于计算本局用时
- *   - gameover 判断本局是否进入前 N 名，在结束遮罩上给出“保存成绩”入口
+ *   - gameover 判断本局是否进入前 N 名：够格给出“保存成绩”入口，
+ *              不够格则在遮罩上说明未进榜和当前门槛
  *
  * 游戏结束时不再自动弹出排行榜，避免打断“再来一局”；
  * 玩家点结束遮罩上的“保存成绩”按钮或顶部的“排行榜”按钮时才打开弹窗。
@@ -38,6 +39,7 @@ function setupLeaderboard(events, options) {
   const clearButton = document.getElementById('leaderboard-clear');
   const startButton = document.getElementById('start-button');
   const saveButton = document.getElementById('leaderboard-save-button');
+  const hintElement = document.getElementById('leaderboard-hint');
 
   // 任何一个元素缺失都直接返回，避免一个模块报错拖垮整个游戏
   if (!panel || !listElement || !formElement || !nameInput) {
@@ -131,6 +133,50 @@ function setupLeaderboard(events, options) {
     listElement.hidden = isEmpty;
   }
 
+  /** 本局分数不够进榜时，在结束遮罩上说明原因和门槛 */
+  function showMissHint(score) {
+    if (!hintElement) return;
+    if (score <= 0) {
+      hintElement.textContent = '本局 0 分，0 分不计入排行榜';
+    } else if (records.length >= size) {
+      // 平分也不进榜：必须严格超过第 10 名，所以文案要说明“需超过”
+      hintElement.textContent = '本局 ' + score + ' 分，需超过第 ' + size +
+        ' 名 ' + records[size - 1].score + ' 分才能入榜';
+    } else {
+      hintElement.textContent = '本局 ' + score + ' 分，未进入 TOP ' + size;
+    }
+    hintElement.hidden = false;
+  }
+
+  /** 收起“未进榜”提示 */
+  function hideHint() {
+    if (!hintElement) return;
+    hintElement.hidden = true;
+    hintElement.textContent = '';
+  }
+
+  /** 把“保存本局成绩”入口放回结束遮罩（有等待保存的成绩时才显示） */
+  function showSaveEntry() {
+    if (!saveButton || !pendingResult) return;
+    saveButton.textContent = '保存 ' + pendingResult.score + ' 分到排行榜';
+    saveButton.hidden = false;
+  }
+
+  /** 列表内容超出可视高度时加底部渐隐，提示还能继续滚动 */
+  function updateListFade() {
+    if (!listElement) return;
+    // 空榜单时列表是隐藏的，没有可视高度，渐隐也要一并去掉
+    if (listElement.hidden) {
+      listElement.classList.remove('is-scrollable');
+      return;
+    }
+    if (listElement.scrollHeight > listElement.clientHeight) {
+      listElement.classList.add('is-scrollable');
+    } else {
+      listElement.classList.remove('is-scrollable');
+    }
+  }
+
   /**
    * 打开面板
    * @param {'list' | 'submit'} mode submit 模式会显示昵称输入框
@@ -139,10 +185,15 @@ function setupLeaderboard(events, options) {
     currentMode = mode;
     pauseGame(); // 浏览榜单时不应该让蛇在背后继续跑
     panel.classList.remove('is-hidden');
+    if (mode === 'submit') {
+      panel.classList.add('is-submit');
+    } else {
+      panel.classList.remove('is-submit');
+    }
     // 禁用底下的“开始 / 重新开始”按钮：否则 Shift+Tab 能把焦点移到面板背后，
     // 回车会触发它并让游戏在面板打开时被恢复
     if (startButton) startButton.disabled = true;
-    // 面板已经打开，结束遮罩上的“保存成绩”入口收起来，避免重复触发
+    // 面板打开时先把入口收起来；浏览模式关闭后还会放回去，不算放弃成绩
     if (saveButton) saveButton.hidden = true;
     formElement.hidden = mode !== 'submit';
 
@@ -157,16 +208,27 @@ function setupLeaderboard(events, options) {
     }
 
     render();
+    updateListFade();
   }
 
-  /** 关闭面板；未保存的成绩直接丢弃 */
+  /**
+   * 关闭面板。
+   * 从浏览模式关闭不算放弃成绩（只把保存入口放回结束遮罩），
+   * 只有在提交昵称时关闭才丢弃本局待保存的成绩。
+   */
   function closePanel() {
+    const discardPending = currentMode === 'submit';
     panel.classList.add('is-hidden');
+    panel.classList.remove('is-submit');
     if (startButton) startButton.disabled = false;
     formElement.hidden = true;
-    pendingResult = null;
     currentMode = 'list';
-    if (saveButton) saveButton.hidden = true;
+    if (discardPending) {
+      pendingResult = null;
+      if (saveButton) saveButton.hidden = true;
+    } else {
+      showSaveEntry();
+    }
     releaseFocus();
     resumeGame();
   }
@@ -209,7 +271,8 @@ function setupLeaderboard(events, options) {
   function savePendingResult() {
     if (!pendingResult) return;
 
-    const name = (nameInput.value || '').trim().slice(0, 10) || '玩家';
+    // 按字符（而不是 UTF-16 单元）截断，避免把 emoji 昵称切成半个乱码
+    const name = Array.from((nameInput.value || '').trim()).slice(0, 10).join('') || '玩家';
 
     // 先重新读取，避免另一个标签页在这期间写入的记录被整体覆盖
     records = readRecords();
@@ -228,8 +291,11 @@ function setupLeaderboard(events, options) {
     pendingResult = null;
     formElement.hidden = true;
     if (saveButton) saveButton.hidden = true;
+    panel.classList.remove('is-submit');
+    currentMode = 'list';
     titleElement.textContent = '排行榜 TOP ' + size;
     render();
+    updateListFade();
     panel.focus();
   }
 
@@ -241,10 +307,10 @@ function setupLeaderboard(events, options) {
     return minutes + ':' + String(rest).padStart(2, '0');
   }
 
-  /** 时间戳 → MM-DD HH:mm */
+  /** 时间戳 → MM-DD HH:mm；存储里混进坏数据时显示占位符而不是 NaN */
   function formatDate(ts) {
-    if (!ts) return '—';
     const date = new Date(ts);
+    if (!ts || Number.isNaN(date.getTime())) return '—';
     const pad = (value) => String(value).padStart(2, '0');
     return pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
@@ -261,6 +327,7 @@ function setupLeaderboard(events, options) {
     formElement.hidden = true;
     pendingResult = null;
     if (saveButton) saveButton.hidden = true;
+    hideHint(); // 新一局开始，上一局的“未进榜”提示不能留在遮罩上
     releaseFocus();
   });
 
@@ -268,18 +335,21 @@ function setupLeaderboard(events, options) {
     const duration = startTime > 0 ? Math.round((performance.now() - startTime) / 1000) : 0;
     startTime = 0;
 
-    if (!canEnter(state.score)) return;
+    if (!canEnter(state.score)) {
+      // 分数不够进榜时也要给反馈，否则玩家会以为保存失败
+      if (saveButton) saveButton.hidden = true;
+      showMissHint(state.score);
+      return;
+    }
 
+    hideHint();
     pendingResult = {
       score: state.score,
       length: state.snake.length,
       duration: duration,
     };
     // 不自动打开弹窗：先把“保存成绩”入口挂到结束遮罩上，玩家想看榜单再点顶部按钮
-    if (saveButton) {
-      saveButton.textContent = '保存 ' + pendingResult.score + ' 分到排行榜';
-      saveButton.hidden = false;
-    }
+    showSaveEntry();
   });
 
   openButton.addEventListener('click', () => openPanel('list'));
@@ -293,11 +363,15 @@ function setupLeaderboard(events, options) {
   closeButton.addEventListener('click', closePanel);
 
   skipButton.addEventListener('click', () => {
+    // 点“跳过”才算主动放弃本局成绩
     pendingResult = null;
     currentMode = 'list';
     formElement.hidden = true;
+    panel.classList.remove('is-submit');
+    if (saveButton) saveButton.hidden = true;
     titleElement.textContent = '排行榜 TOP ' + size;
     render();
+    updateListFade();
     panel.focus();
   });
 
@@ -312,11 +386,16 @@ function setupLeaderboard(events, options) {
     records = [];
     writeRecords(records);
     render();
+    updateListFade(); // 清空后列表不再溢出，去掉底部渐隐
+    hideHint(); // 门槛已变化，旧的“第 10 名 x 分”不能继续显示
   });
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !panel.classList.contains('is-hidden')) {
       event.preventDefault();
+      // 同一次按键还会冒泡到 window 的 input.js：不拦住的话，面板刚关闭、
+      // 游戏刚恢复，Esc 又会被当成暂停键，游戏立刻停住
+      event.stopPropagation();
       closePanel();
     }
   });
