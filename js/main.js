@@ -19,7 +19,7 @@
 
   events.on('reset', (state) => {
     ui.updateScore(state.score);
-    ui.showOverlay('贪吃蛇大作战', '准备好刷新做高分了吗', '开始游戏');
+    ui.showOverlay('贪吃蛇大作战', '准备好刷新最高分了吗', '开始游戏');
   });
 
   events.on('start', () => {
