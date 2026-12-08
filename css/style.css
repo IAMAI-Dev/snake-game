@@ -319,13 +319,32 @@ body {
    排行榜（对应 js/features/leaderboard.js）
    ========================================================================== */
 .leaderboard {
-  padding: 16px 20px;
+  z-index: 20; /* 盖在“游戏结束”遮罩（z-index: 10）之上 */
+  padding: 16px;
   overflow-y: auto;
-  /* main 把 .overlay 改成了深色半透明背景，排行榜需要不透明底色，
-     否则会透出底下的游戏画面与“已暂停”提示，产生重影 */
+}
+
+/* 弹窗卡片：与游戏结束的 .menu-card 保持一致的观感（白底、圆角、阴影） */
+.leaderboard-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 90%;
+  max-width: 380px;
+  max-height: calc(100% - 8px);
+  padding: 24px 20px;
+  overflow-y: auto;
+  border-radius: 16px;
   background: var(--color-surface);
-  backdrop-filter: none;
-  border-radius: 0;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  text-align: center;
+}
+
+@media (max-width: 500px) {
+  .leaderboard-card {
+    padding: 16px 12px;
+  }
 }
 
 /* 面板标题：.overlay-title 被主菜单放大到 2.5rem，这里收回正常字号，避免折行 */

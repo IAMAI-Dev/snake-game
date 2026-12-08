@@ -4,7 +4,10 @@
  * 把每一局的成绩保存在 localStorage 中，最多展示前 N 名。
  * 只通过事件总线接入：
  *   - start    记录开局时间，用于计算本局用时
- *   - gameover 判断本局是否进入前 N 名，并弹出昵称输入
+ *   - gameover 判断本局是否进入前 N 名，在结束遮罩上给出“保存成绩”入口
+ *
+ * 游戏结束时不再自动弹出排行榜，避免打断“再来一局”；
+ * 玩家点结束遮罩上的“保存成绩”按钮或顶部的“排行榜”按钮时才打开弹窗。
  * 不修改 game.js 的规则，也不碰 Canvas 绘制。
  *
  * 面板打开时会通过 options.getGame() 暂停游戏，关闭时再恢复；
@@ -34,6 +37,7 @@ function setupLeaderboard(events, options) {
   const closeButton = document.getElementById('leaderboard-close');
   const clearButton = document.getElementById('leaderboard-clear');
   const startButton = document.getElementById('start-button');
+  const saveButton = document.getElementById('leaderboard-save-button');
 
   // 任何一个元素缺失都直接返回，避免一个模块报错拖垮整个游戏
   if (!panel || !listElement || !formElement || !nameInput) {
@@ -138,6 +142,8 @@ function setupLeaderboard(events, options) {
     // 禁用底下的“开始 / 重新开始”按钮：否则 Shift+Tab 能把焦点移到面板背后，
     // 回车会触发它并让游戏在面板打开时被恢复
     if (startButton) startButton.disabled = true;
+    // 面板已经打开，结束遮罩上的“保存成绩”入口收起来，避免重复触发
+    if (saveButton) saveButton.hidden = true;
     formElement.hidden = mode !== 'submit';
 
     if (mode === 'submit' && pendingResult) {
@@ -160,6 +166,7 @@ function setupLeaderboard(events, options) {
     formElement.hidden = true;
     pendingResult = null;
     currentMode = 'list';
+    if (saveButton) saveButton.hidden = true;
     releaseFocus();
     resumeGame();
   }
@@ -220,6 +227,7 @@ function setupLeaderboard(events, options) {
 
     pendingResult = null;
     formElement.hidden = true;
+    if (saveButton) saveButton.hidden = true;
     titleElement.textContent = '排行榜 TOP ' + size;
     render();
     panel.focus();
@@ -252,6 +260,7 @@ function setupLeaderboard(events, options) {
     if (startButton) startButton.disabled = false;
     formElement.hidden = true;
     pendingResult = null;
+    if (saveButton) saveButton.hidden = true;
     releaseFocus();
   });
 
@@ -266,10 +275,21 @@ function setupLeaderboard(events, options) {
       length: state.snake.length,
       duration: duration,
     };
-    openPanel('submit');
+    // 不自动打开弹窗：先把“保存成绩”入口挂到结束遮罩上，玩家想看榜单再点顶部按钮
+    if (saveButton) {
+      saveButton.textContent = '保存 ' + pendingResult.score + ' 分到排行榜';
+      saveButton.hidden = false;
+    }
   });
 
   openButton.addEventListener('click', () => openPanel('list'));
+
+  if (saveButton) {
+    saveButton.addEventListener('click', () => {
+      if (!pendingResult) return;
+      openPanel('submit');
+    });
+  }
   closeButton.addEventListener('click', closePanel);
 
   skipButton.addEventListener('click', () => {
