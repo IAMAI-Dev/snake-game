@@ -18,6 +18,10 @@
   --color-snake-head: #2a8f6a;
   --color-food: #ef5a5a;
   --color-bonus-food: #f5a623; /* 高分食物（金苹果） */
+  --color-obstacle: #5f6b7a; /* 障碍物 */
+  --color-speed-food: #3b82f6; /* 加速果实 */
+  --color-shrink-food: #a855f7; /* 缩短果实 */
+  --color-special-mark: #ffffff; /* 特殊果实上的图案 */
 
   --radius-lg: 16px;
   --radius-md: 10px;
@@ -107,6 +111,13 @@ body {
 
 .settings[hidden] {
   display: none;
+}
+
+/* 每组“标签 + 控件”保持在一起，窄屏换行时标签不会被拆到上一行 */
+.settings-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* ==========================================================================
@@ -389,47 +400,33 @@ body {
 }
 
 /* ==========================================================================
-   设置区域：地图尺寸切换（小 / 中 / 大）
+   设置区域：地图尺寸 / 难度下拉框
    ========================================================================== */
 .settings-label {
   font-size: 13px;
   color: var(--color-muted);
 }
 
-.segmented {
-  display: inline-flex;
-  gap: 4px;
-  padding: 3px;
-  background: var(--color-bg);
+.settings-select {
+  min-width: 110px;
+  padding: 6px 8px;
   border: 1px solid var(--color-board-border);
-  border-radius: 999px;
-}
-
-.segmented-button {
-  min-width: 48px;
-  padding: 5px 14px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--color-muted);
+  border-radius: 10px;
+  background-color: var(--color-bg);
+  color: var(--color-text);
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
-.segmented-button:hover {
-  color: var(--color-text);
+.settings-select:hover {
+  border-color: var(--color-muted);
 }
 
-.segmented-button.is-active {
-  background: var(--color-accent);
-  color: #ffffff;
-}
-
-.segmented-button:focus-visible {
+.settings-select:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
