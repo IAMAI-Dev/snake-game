@@ -31,7 +31,10 @@ const PAUSE_KEYS = Object.freeze(['KeyP', 'Escape']);
  */
 function bindKeyboard({ onDirection, onConfirm, onPause }) {
   window.addEventListener('keydown', (event) => {
-    // 焦点在带 data-ignore-keys 的面板内时（例如填写排行榜昵称），不当作游戏操作
+    // 焦点在带 data-ignore-keys 的面板内（例如填写排行榜昵称），或该面板正打开时，
+    // 都不当作游戏操作；否则面板打开后按 P 会让游戏在面板背后继续跑。
+    const openPanel = document.querySelector('[data-ignore-keys]:not(.is-hidden)');
+    if (openPanel) return;
     if (event.target && typeof event.target.closest === 'function' && event.target.closest('[data-ignore-keys]')) {
       return;
     }

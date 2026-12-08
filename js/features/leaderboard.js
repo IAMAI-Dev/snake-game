@@ -6,6 +6,9 @@
  *   - start    记录开局时间，用于计算本局用时
  *   - gameover 判断本局是否进入前 N 名，并弹出昵称输入
  * 不修改 game.js 的规则，也不碰 Canvas 绘制。
+ *
+ * 面板打开时会通过 options.getGame() 暂停游戏，关闭时再恢复；
+ * 因为 main.js 里 game 的创建晚于本模块，所以传的是“取 game 的函数”而不是实例。
  */
 
 // 存储键带版本号：以后数据结构变化时可以兼容旧数据
@@ -14,8 +17,11 @@ const LEADERBOARD_STORAGE_KEY = 'snake.leaderboard.v1';
 /**
  * 初始化排行榜
  * @param {EventBus} events 事件总线
+ * @param {object} [options]
+ * @param {() => SnakeGame | null} [options.getGame] 获取游戏实例的函数
  */
-function setupLeaderboard(events) {
+function setupLeaderboard(events, options) {
+  const getGame = (options && options.getGame) || (() => null);
   const panel = document.getElementById('leaderboard');
   const titleElement = document.getElementById('leaderboard-title');
   const listElement = document.getElementById('leaderboard-list');
@@ -39,6 +45,8 @@ function setupLeaderboard(events) {
   let records = readRecords();
   let pendingResult = null; // 等待保存的本局成绩
   let startTime = 0; // 本局开始时间（performance.now 的时间戳）
+  let currentMode = 'list'; // 'list' 浏览榜单 | 'submit' 填写昵称
+  let pausedByPanel = false; // 面板打开时是否由面板暂停了游戏
 
   // ---------- 数据读写 ----------
 
@@ -113,7 +121,8 @@ function setupLeaderboard(events) {
     });
 
     const isEmpty = records.length === 0;
-    emptyElement.hidden = !isEmpty;
+    // 提交昵称时即使榜单还是空的，也不显示“先玩一局”的空态文案
+    emptyElement.hidden = !isEmpty || currentMode === 'submit';
     listElement.hidden = isEmpty;
   }
 
@@ -122,6 +131,8 @@ function setupLeaderboard(events) {
    * @param {'list' | 'submit'} mode submit 模式会显示昵称输入框
    */
   function openPanel(mode) {
+    currentMode = mode;
+    pauseGame(); // 浏览榜单时不应该让蛇在背后继续跑
     panel.classList.remove('is-hidden');
     formElement.hidden = mode !== 'submit';
 
@@ -143,7 +154,27 @@ function setupLeaderboard(events) {
     panel.classList.add('is-hidden');
     formElement.hidden = true;
     pendingResult = null;
+    currentMode = 'list';
     releaseFocus();
+    resumeGame();
+  }
+
+  /** 打开面板时暂停游戏；只在“进行中”生效，游戏结束时不处理 */
+  function pauseGame() {
+    const game = getGame();
+    if (!game || game.status !== GAME_STATUS.RUNNING) return;
+    pausedByPanel = true;
+    game.pause();
+  }
+
+  /** 关闭面板时只恢复“被面板暂停”的游戏，避免误恢复玩家自己按 P 暂停的局 */
+  function resumeGame() {
+    if (!pausedByPanel) return;
+    pausedByPanel = false;
+    const game = getGame();
+    if (game && game.status === GAME_STATUS.PAUSED) {
+      game.resume();
+    }
   }
 
   /** 把焦点从面板移走：否则空格会被“已隐藏的按钮”吃掉，游戏无法重新开始 */
@@ -167,6 +198,9 @@ function setupLeaderboard(events) {
     if (!pendingResult) return;
 
     const name = (nameInput.value || '').trim().slice(0, 10) || '玩家';
+
+    // 先重新读取，避免另一个标签页在这期间写入的记录被整体覆盖
+    records = readRecords();
 
     records.push({
       name: name,
@@ -207,6 +241,7 @@ function setupLeaderboard(events) {
 
   events.on('start', () => {
     startTime = performance.now();
+    pausedByPanel = false;
     // 新的一局开始，收起可能还开着的面板
     panel.classList.add('is-hidden');
     formElement.hidden = true;
@@ -233,6 +268,7 @@ function setupLeaderboard(events) {
 
   skipButton.addEventListener('click', () => {
     pendingResult = null;
+    currentMode = 'list';
     formElement.hidden = true;
     titleElement.textContent = '排行榜 TOP ' + size;
     render();
