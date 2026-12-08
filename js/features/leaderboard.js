@@ -318,6 +318,13 @@ function setupLeaderboard(events, options) {
 
   // ---------- 事件与交互 ----------
 
+  events.on('reset', () => {
+    // 重置（重开、改地图尺寸等）后，上一局的提示和待保存成绩都失效
+    pendingResult = null;
+    if (saveButton) saveButton.hidden = true;
+    hideHint();
+  });
+
   events.on('start', () => {
     startTime = performance.now();
     pausedByPanel = false;
@@ -337,6 +344,7 @@ function setupLeaderboard(events, options) {
 
     if (!canEnter(state.score)) {
       // 分数不够进榜时也要给反馈，否则玩家会以为保存失败
+      pendingResult = null; // 本局没进榜，不能把上一局待保存的成绩留在入口里
       if (saveButton) saveButton.hidden = true;
       showMissHint(state.score);
       return;
