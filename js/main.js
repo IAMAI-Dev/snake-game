@@ -51,6 +51,9 @@
   const game = new SnakeGame(CONFIG, events);
   const renderer = new Renderer(canvas, CONFIG);
 
+  // ---------- 设置：地图尺寸切换（小 / 中 / 大） ----------
+  setupMapSize(game, renderer, CONFIG);
+
   // ---------- 绑定输入 ----------
   // 键盘、滑动、虚拟方向键共用同一个方向处理函数，
   // 保证三种输入方式在“准备态直接开始”“禁止掉头”等规则上完全一致
@@ -62,8 +65,12 @@
     game.setDirection(direction);
   }
 
-  bindKeyboard({
-    onDirection: handleDirection,
+  const keyboard = bindKeyboard({
+    onDirection(direction) {
+      handleDirection(direction);
+      // 返回值决定是否开始长按加速计时：只有游戏进行中才计时
+      return game.status === GAME_STATUS.RUNNING;
+    },
     onConfirm() {
       game.start(); // 游戏进行中时调用无效果；结束后调用会自动重置并开始
     },
@@ -75,6 +82,7 @@
       }
     },
   });
+  events.on('gameover', keyboard.clearHeldKeys);
 
   // 触控滑动：绑定在画布容器上，这样准备状态下隔着遮罩层滑动也能开始游戏
   bindTouch(document.querySelector('.board'), {
@@ -95,9 +103,12 @@
   });
 
   // ---------- 主循环 ----------
-  // requestAnimationFrame 负责每帧绘制；游戏逻辑按 CONFIG.tickInterval 定时推进
+  // requestAnimationFrame 负责每帧绘制；每帧按当前按键状态选择移动间隔。
   function loop(now) {
-    if (now - lastTickTime >= CONFIG.tickInterval) {
+    const tickInterval = keyboard.isBoosting(game.direction, now)
+      ? Math.min(CONFIG.tickInterval, CONFIG.boostTickInterval)
+      : CONFIG.tickInterval;
+    if (now - lastTickTime >= tickInterval) {
       game.update();
       lastTickTime = now;
     }

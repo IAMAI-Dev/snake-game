@@ -97,10 +97,11 @@ body {
   margin-left: 12px;
 }
 
-/* 预留的设置区域 */
+/* 设置区域（地图尺寸等） */
 .settings {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -117,6 +118,9 @@ body {
   border-radius: var(--radius-md);
   overflow: hidden;
   line-height: 0; /* 去掉 canvas 下方的行内空隙 */
+  /* 不跟随 .app 拉宽：棋盘宽度始终与画布一致，小地图时不会出现两侧空带 */
+  align-self: center;
+  max-width: 100%;
 }
 
 .board-canvas {
@@ -313,6 +317,121 @@ body {
     padding: 10px 30px;
     font-size: 1.1rem;
   }
+
+  /* 手机上棋盘只有约 300px 高，操作说明会把菜单顶出棋盘；
+     移动 / 暂停按键在棋盘下方的页脚已有提示，这里隐藏说明，保证菜单完整可见 */
+  .board .instructions {
+    display: none;
+  }
+}
+
+/* ====== 小地图适配 ======
+   小地图棋盘只有约 386px 高，默认菜单卡片会超出棋盘、被 overflow: hidden 裁切；
+   按 data-map-size="small" 压缩卡片的内边距、字号和间距，保证按钮完整可见。 */
+.board[data-map-size="small"] .menu-card {
+  padding: 18px 16px;
+  width: calc(100% - 24px);
+  max-width: none;
+}
+
+.board[data-map-size="small"] .overlay-title {
+  font-size: 1.7rem;
+  margin-bottom: 10px;
+}
+
+.board[data-map-size="small"] .instructions {
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.board[data-map-size="small"] .overlay-message {
+  font-size: 0.95rem;
+  margin-bottom: 10px;
+}
+
+.board[data-map-size="small"] .button {
+  padding: 9px 28px;
+  font-size: 1rem;
+}
+
+/* ====== 中地图适配 ======
+   中地图棋盘约 482px，默认卡片几乎顶满上下边缘；压缩一档留出呼吸空间，
+   卡片比例也更接近方形，不会显得又高又满。手机上棋盘会缩到 300px 左右，
+   仍走上面的窄屏样式，不受这里影响。 */
+@media (min-width: 501px) {
+  .board[data-map-size="medium"] .menu-card {
+    padding: 30px 28px;
+  }
+
+  .board[data-map-size="medium"] .overlay-title {
+    font-size: 2rem;
+    margin-bottom: 14px;
+  }
+
+  .board[data-map-size="medium"] .instructions {
+    padding: 12px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+    line-height: 1.65;
+  }
+
+  .board[data-map-size="medium"] .overlay-message {
+    font-size: 1rem;
+    margin-bottom: 14px;
+  }
+
+  .board[data-map-size="medium"] .button {
+    padding: 10px 32px;
+    font-size: 1.05rem;
+  }
+}
+
+/* ==========================================================================
+   设置区域：地图尺寸切换（小 / 中 / 大）
+   ========================================================================== */
+.settings-label {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-board-border);
+  border-radius: 999px;
+}
+
+.segmented-button {
+  min-width: 48px;
+  padding: 5px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.segmented-button:hover {
+  color: var(--color-text);
+}
+
+.segmented-button.is-active {
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
+.segmented-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
 }
 
 /* ==========================================================================
