@@ -5,17 +5,29 @@
  * 后续实现“难度选择”“地图尺寸切换”等功能时，修改这里的字段即可：
  *   - tickInterval 每帧都会被重新读取，修改后立即生效；
  *   - gridCols / gridRows / cellSize 修改后需调用 game.reset() 和 renderer.resize()。
+ *
+ * 地图尺寸预设：小 / 中 / 大。只调整列数与行数，格子边长 cellSize 保持不变；
+ * 设置区的切换按钮由 js/features/map-size.js 根据这份配置自动生成，
+ * 以后想增加“超大”等尺寸，只需在 MAP_SIZE_PRESETS 里补一项。
  */
+const MAP_SIZE_PRESETS = Object.freeze({
+  small: { label: '小', gridCols: 16, gridRows: 16 },
+  medium: { label: '中', gridCols: 20, gridRows: 20 },
+  large: { label: '大', gridCols: 28, gridRows: 28 },
+});
+
 const CONFIG = {
-  // 地图的列数与行数（单位：格）
-  gridCols: 20,
-  gridRows: 20,
+  // 地图的列数与行数（单位：格），默认使用“中”号地图；其余尺寸见 MAP_SIZE_PRESETS
+  gridCols: MAP_SIZE_PRESETS.medium.gridCols,
+  gridRows: MAP_SIZE_PRESETS.medium.gridRows,
 
   // 每个格子的边长（单位：像素）
   cellSize: 24,
 
   // 蛇每移动一格的时间间隔（单位：毫秒），数值越小速度越快
   tickInterval: 120,
+  boostHoldMs: 250, // 方向键按住多久才开始加速
+  boostTickInterval: 80, // 加速时的移动间隔（毫秒）
 
   // 蛇的初始长度与初始方向（可选值：up / down / left / right）
   initialLength: 3,
