@@ -62,13 +62,14 @@
   setupDifficulty(game, CONFIG);
 
   // ---------- 绑定输入 ----------
-  bindKeyboard({
+  const keyboard = bindKeyboard({
     onDirection(direction) {
       // 准备状态下按方向键可直接开始游戏
       if (game.status === GAME_STATUS.READY) {
         game.start();
       }
       game.setDirection(direction);
+      return game.status === GAME_STATUS.RUNNING;
     },
     onConfirm() {
       game.start(); // 游戏进行中时调用无效果；结束后调用会自动重置并开始
@@ -81,6 +82,7 @@
       }
     },
   });
+  events.on('gameover', keyboard.clearHeldKeys);
 
   ui.onStartClick(() => {
     if (game.status === GAME_STATUS.PAUSED) {
@@ -91,9 +93,13 @@
   });
 
   // ---------- 主循环 ----------
-  // requestAnimationFrame 负责每帧绘制；游戏逻辑按本局实际间隔推进（速度果实会加快）
+  // requestAnimationFrame 负责每帧绘制；基础间隔来自本局状态，长按方向键时临时加速
   function loop(now) {
-    if (now - lastTickTime >= game.getTickInterval()) {
+    const baseTickInterval = game.getTickInterval();
+    const tickInterval = keyboard.isBoosting(game.direction, now)
+      ? Math.min(baseTickInterval, CONFIG.boostTickInterval)
+      : baseTickInterval;
+    if (now - lastTickTime >= tickInterval) {
       game.update();
       lastTickTime = now;
     }

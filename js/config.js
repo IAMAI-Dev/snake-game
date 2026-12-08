@@ -73,6 +73,9 @@ const CONFIG = {
   // 是否允许穿墙：撞到边界后从对面出现（低等难度开启）
   wrapWalls: DIFFICULTY_PRESETS.medium.wrapWalls,
 
+  boostHoldMs: 250, // 方向键按住多久才开始加速
+  boostTickInterval: 80, // 加速时的移动间隔（毫秒）
+
   // 蛇的初始长度与初始方向（可选值：up / down / left / right）
   initialLength: 3,
   initialDirection: 'right',
