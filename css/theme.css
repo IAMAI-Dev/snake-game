@@ -9,6 +9,7 @@
   --color-text: #e6edf3;
   --color-muted: #8b949e;
   --color-accent: #2ea043;
+  --color-menu-instructions: #21262d;
 
   /* 游戏画布配色 */
   --color-board: #161b22;
@@ -35,8 +36,9 @@
   --color-bg: #e8f5e9;
   --color-surface: #ffffff;
   --color-text: #2e7d32;
-  --color-muted: #81c784;
+  --color-muted: #386641;
   --color-accent: #388e3c;
+  --color-menu-instructions: #e8f5e9;
 
   /* 游戏画布配色 */
   --color-board: #c8e6c9;
@@ -50,6 +52,29 @@
 [data-theme="green"] .overlay {
   background: rgba(200, 230, 201, 0.85);
   color: #1b5e20;
+}
+
+/* 主菜单的浅色样式由 style.css 提供，其他主题使用各自的配色。 */
+[data-theme] .menu-card {
+  background: var(--color-surface);
+}
+
+[data-theme] .overlay-title,
+[data-theme] .instructions {
+  color: var(--color-text);
+}
+
+[data-theme] .instructions {
+  background: var(--color-menu-instructions);
+}
+
+[data-theme] .overlay-message {
+  color: var(--color-muted);
+}
+
+[data-theme] .menu-card .button {
+  background: var(--color-accent);
+  box-shadow: none;
 }
 
 /* 设置项控件基础样式 */

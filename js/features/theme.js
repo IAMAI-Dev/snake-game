@@ -21,8 +21,16 @@ function setupTheme(renderer) {
     { value: 'green', label: '护眼模式' }
   ];
 
-  // 读取本地存储的主题，默认 light
-  const savedTheme = localStorage.getItem('snake_theme') || 'light';
+  const storageKey = 'snake_theme';
+  let selectedTheme = 'light';
+  try {
+    const savedTheme = localStorage.getItem(storageKey);
+    if (THEMES.some((theme) => theme.value === savedTheme)) {
+      selectedTheme = savedTheme;
+    }
+  } catch (error) {
+    // 某些浏览器会限制 file:// 页面的存储，仍可切换当前页面的主题。
+  }
 
   // 创建选择框组件
   const container = document.createElement('div');
@@ -30,13 +38,14 @@ function setupTheme(renderer) {
   container.innerHTML = `
     <label for="theme-select">主题：</label>
     <select id="theme-select" class="theme-select">
-      ${THEMES.map(t => `<option value="${t.value}" ${t.value === savedTheme ? 'selected' : ''}>${t.label}</option>`).join('')}
+      ${THEMES.map((theme) => `<option value="${theme.value}">${theme.label}</option>`).join('')}
     </select>
   `;
 
   settingsEl.appendChild(container);
 
   const selectEl = container.querySelector('#theme-select');
+  selectEl.value = selectedTheme;
 
   // 应用主题函数
   function applyTheme(theme) {
@@ -45,17 +54,19 @@ function setupTheme(renderer) {
     } else {
       document.documentElement.setAttribute('data-theme', theme);
     }
-    localStorage.setItem('snake_theme', theme);
-    if (renderer && typeof renderer.loadTheme === 'function') {
-      renderer.loadTheme();
-    }
+    renderer.loadTheme();
   }
 
   // 初始化应用已保存主题
-  applyTheme(savedTheme);
+  applyTheme(selectedTheme);
 
   // 监听用户切换
-  selectEl.addEventListener('change', (e) => {
-    applyTheme(e.target.value);
+  selectEl.addEventListener('change', () => {
+    applyTheme(selectEl.value);
+    try {
+      localStorage.setItem(storageKey, selectEl.value);
+    } catch (error) {
+      // 存储不可用时，主题仍在当前页面生效。
+    }
   });
 }

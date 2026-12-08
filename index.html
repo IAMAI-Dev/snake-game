@@ -15,6 +15,8 @@
       <div class="scoreboard">
         <span class="scoreboard-label">得分</span>
         <span id="score" class="scoreboard-value">0</span>
+        <span class="scoreboard-label">最高分</span>
+        <span id="best-score" class="scoreboard-value">0</span>
       </div>
     </header>
 
@@ -25,14 +27,23 @@
     <div class="board">
       <canvas id="game-canvas" class="board-canvas"></canvas>
       <div id="overlay" class="overlay">
-        <p id="overlay-title" class="overlay-title">贪吃蛇</p>
-        <p id="overlay-message" class="overlay-message">按 空格键 或 方向键 开始</p>
-        <button id="start-button" class="button" type="button">开始游戏</button>
-      </div>
+  <div class="menu-card">
+    <h1 id="overlay-title" class="overlay-title">贪吃蛇大作战</h1>
+    
+    <div class="instructions">
+  <p><strong>🐍 游戏规则</strong></p>
+  <p>吃掉苹果，身体就会变长。</p>
+  <p>小心不要撞到墙壁，也不要咬到自己的尾巴哦！</p>
+</div>
+
+    <p id="overlay-message" class="overlay-message">准备好刷新最高分了吗？</p>
+    <button id="start-button" class="button" type="button">开始游戏</button>
+  </div>
+</div>
     </div>
 
     <footer class="hint">
-      方向键 / WASD 控制方向 · 空格 / 回车 开始或重新开始
+      方向键 / WASD 控制方向 · 空格 / 回车 开始或重新开始 · P / Esc 暂停或继续
     </footer>
   </main>
 
@@ -47,6 +58,7 @@
   <script src="js/ui.js"></script>
   <script src="js/input.js"></script>
   <!-- 新增功能脚本放在这里 -->
+  <script src="js/features/best-score.js"></script>
   <script src="js/features/theme.js"></script>
   <script src="js/main.js"></script>
 </body>
