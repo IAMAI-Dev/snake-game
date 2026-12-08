@@ -41,7 +41,11 @@
   });
 
   events.on('gameover', (state) => {
-    const title = state.reason === 'win' ? '你赢了！' : '游戏结束';
+    const titleMap = {
+      win: '你赢了！',
+      obstacle: '撞到障碍物了',
+    };
+    const title = titleMap[state.reason] || '游戏结束';
     ui.showOverlay(title, `本局得分：${state.score}`, '重新开始');
   });
 
@@ -53,6 +57,9 @@
 
   // ---------- 设置：地图尺寸切换（小 / 中 / 大） ----------
   setupMapSize(game, renderer, CONFIG);
+
+  // ---------- 设置：游戏难度（低等 / 中等 / 高等） ----------
+  setupDifficulty(game, CONFIG);
 
   // ---------- 绑定输入 ----------
   bindKeyboard({
@@ -84,9 +91,9 @@
   });
 
   // ---------- 主循环 ----------
-  // requestAnimationFrame 负责每帧绘制；游戏逻辑按 CONFIG.tickInterval 定时推进
+  // requestAnimationFrame 负责每帧绘制；游戏逻辑按本局实际间隔推进（速度果实会加快）
   function loop(now) {
-    if (now - lastTickTime >= CONFIG.tickInterval) {
+    if (now - lastTickTime >= game.getTickInterval()) {
       game.update();
       lastTickTime = now;
     }
