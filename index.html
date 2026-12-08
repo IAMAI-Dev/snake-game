@@ -20,8 +20,11 @@
       </div>
     </header>
 
-    <!-- 预留：后续的设置控件（主题、难度、地图尺寸等）放在这里，有内容后去掉 hidden -->
-    <section id="settings" class="settings" hidden></section>
+    <!-- 设置区域：地图尺寸切换（小 / 中 / 大），按钮由 js/features/map-size.js 根据配置生成 -->
+    <section id="settings" class="settings" hidden>
+      <span class="settings-label">地图尺寸</span>
+      <div id="map-size-options" class="segmented" role="group" aria-label="地图尺寸"></div>
+    </section>
 
     <!-- 游戏区域：Canvas 画布 + HTML 遮罩层（开始 / 结束提示） -->
     <div class="board">
@@ -43,7 +46,7 @@
     </div>
 
     <footer class="hint">
-      方向键 / WASD 控制方向 · 空格 / 回车 开始或重新开始 · P / Esc 暂停或继续
+      方向键 / WASD 控制方向，长按加速 · 空格 / 回车 开始或重新开始 · P / Esc 暂停或继续
     </footer>
   </main>
 
@@ -58,6 +61,7 @@
   <script src="js/ui.js"></script>
   <script src="js/input.js"></script>
   <!-- 新增功能脚本放在这里 -->
+  <script src="js/features/map-size.js"></script>
   <script src="js/features/best-score.js"></script>
   <script src="js/features/theme.js"></script>
   <script src="js/main.js"></script>
