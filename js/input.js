@@ -46,6 +46,7 @@ function bindKeyboard({ onDirection, onConfirm, onPause }) {
 
     if (PAUSE_KEYS.includes(event.code)) {
       event.preventDefault();
+      if (event.repeat) return; // 长按产生的重复 keydown 不应反复切换暂停状态
       onPause();
     }
   });
