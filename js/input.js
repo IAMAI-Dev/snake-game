@@ -20,14 +20,16 @@ const KEY_DIRECTION_MAP = Object.freeze({
 
 // 用于“开始 / 重新开始”的按键
 const CONFIRM_KEYS = Object.freeze(['Space', 'Enter']);
+const PAUSE_KEYS = Object.freeze(['KeyP', 'Escape']);
 
 /**
  * 绑定键盘事件
  * @param {object} handlers
  * @param {(direction: string) => void} handlers.onDirection 按下方向键时调用
  * @param {() => void} handlers.onConfirm 按下确认键时调用
+ * @param {() => void} handlers.onPause 按下暂停键时调用
  */
-function bindKeyboard({ onDirection, onConfirm }) {
+function bindKeyboard({ onDirection, onConfirm, onPause }) {
   window.addEventListener('keydown', (event) => {
     // 焦点在带 data-ignore-keys 的面板内时（例如填写排行榜昵称），不当作游戏操作
     if (event.target && typeof event.target.closest === 'function' && event.target.closest('[data-ignore-keys]')) {
@@ -44,6 +46,13 @@ function bindKeyboard({ onDirection, onConfirm }) {
     if (CONFIRM_KEYS.includes(event.code)) {
       event.preventDefault(); // 阻止空格滚动页面 / 重复触发按钮点击
       onConfirm();
+      return;
+    }
+
+    if (PAUSE_KEYS.includes(event.code)) {
+      event.preventDefault();
+      if (event.repeat) return; // 长按产生的重复 keydown 不应反复切换暂停状态
+      onPause();
     }
   });
 }

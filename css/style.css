@@ -93,6 +93,10 @@ body {
   color: var(--color-accent);
 }
 
+.scoreboard-value + .scoreboard-label {
+  margin-left: 12px;
+}
+
 /* 预留的设置区域 */
 .settings {
   display: flex;
@@ -186,6 +190,129 @@ body {
   font-size: 13px;
   color: var(--color-muted);
   text-align: center;
+}
+/* ====== 主菜单遮罩层增强样式 ====== */
+.overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: rgba(0, 0, 0, 0.6); /* 半透明黑色背景 */
+  backdrop-filter: blur(3px); /* 背景模糊 */
+  z-index: 10;
+  transition: opacity 0.3s ease;
+}
+
+/* 隐藏时的样式，配合 ui.js 里的 add('is-hidden') */
+.overlay.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 菜单卡片 */
+.menu-card {
+  background: #fff;
+  padding: 40px;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  text-align: center;
+  max-width: 400px;
+  width: 90%;
+  animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes popIn {
+  0% { transform: scale(0.8); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.overlay-title {
+  font-size: 2.5rem;
+  color: #2c3e50;
+  margin-bottom: 20px;
+  font-weight: 800;
+}
+
+.instructions {
+  background: #f8f9fa;
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  color: #555;
+  line-height: 1.8;
+}
+
+.instructions kbd {
+  background: #eee;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-family: monospace;
+  border: 1px solid #ccc;
+  box-shadow: 0 2px 0 #999;
+}
+
+.overlay-message {
+  font-size: 1.1rem;
+  color: #e74c3c;
+  margin-bottom: 20px;
+  font-weight: bold;
+}
+
+.button {
+  background: #2ecc71;
+  color: white;
+  border: none;
+  padding: 12px 40px;
+  font-size: 1.2rem;
+  border-radius: 30px;
+  cursor: pointer;
+  font-weight: bold;
+  box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
+  transition: all 0.2s;
+}
+
+.button:hover {
+  background: #27ae60;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(46, 204, 113, 0.6);
+}
+/* ====== 窄屏手机适配 ====== */
+@media (max-width: 500px) {
+  /* 缩减卡片的内边距，让整体变矮 */
+  .menu-card {
+    padding: 20px 15px; 
+    width: 95%;
+  }
+  
+  /* 减小标题字号 */
+  .overlay-title {
+    font-size: 1.8rem;
+    margin-bottom: 12px;
+  }
+  
+  /* 缩减操作说明的间距和字号 */
+  .instructions {
+    padding: 10px;
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  
+  /* 减小提示文字的外边距 */
+  .overlay-message {
+    margin-bottom: 12px;
+    font-size: 1rem;
+  }
+  
+  /* 把按钮改小一点点，确保绝对能显示 */
+  .button {
+    padding: 10px 30px;
+    font-size: 1.1rem;
+  }
 }
 
 /* ==========================================================================
