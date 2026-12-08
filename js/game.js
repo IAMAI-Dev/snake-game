@@ -35,10 +35,15 @@ const GAME_STATUS = Object.freeze({
 const FOOD_TYPE = Object.freeze({
   NORMAL: 'normal', // 普通食物，吃掉得 CONFIG.scorePerFood 分
   BONUS: 'bonus', // 高分食物，吃掉得 CONFIG.bonusFoodScore 分，限时消失
+  SPEED: 'speed', // 特殊果实：吃掉后本局移动速度加快
+  SHRINK: 'shrink', // 特殊果实：吃掉后蛇身缩短 1 节
 });
 
 // 方向输入缓冲的最大长度：允许在一次移动间隔内连续按两个方向键（如快速“上 → 左”）
 const MAX_DIRECTION_QUEUE = 2;
+
+// 生成障碍物时，蛇头正前方预留的安全格数，避免一开局就无路可走
+const OBSTACLE_SAFE_AHEAD = 4;
 
 /** 判断两个格子坐标是否相同 */
 function isSameCell(a, b) {
@@ -74,6 +79,8 @@ class SnakeGame {
     this.directionQueue = [];
     this.score = 0;
     this.status = GAME_STATUS.READY;
+    // 本局实际移动间隔；速度果实会在此基础上加快，重开一局自动恢复
+    this.tickInterval = this.config.tickInterval;
 
     // 本局已吃掉的普通食物数量，用来判断何时尝试放出金苹果
     this.eatenFoodCount = 0;
@@ -83,9 +90,20 @@ class SnakeGame {
     this.bonusFood = null;
     this.bonusFoodTicksLeft = 0;
 
-    // 先置空再生成，确保下面 isOccupied 判断时不会把旧的食物当成占用
+    // 地狱难度的特殊果实：场上最多同时存在 1 个
+    this.specialFood = null;
+
+    // 先清空上一局的食物，避免它被当成新障碍物或新食物的占用格
     this.food = null;
+
+    // 障碍物要在食物之前生成，食物通过 isOccupied 自动避开障碍物
+    this.obstacles = this.generateObstacles();
     this.food = this.spawnFood();
+
+    // 地狱难度开局先放一个特殊果实，让玩家能立刻看到新机制
+    if (this.config.specialFoodEnabled) {
+      this.specialFood = this.spawnSpecialFood();
+    }
 
     this.events.emit('reset', this.getState());
   }
@@ -133,7 +151,7 @@ class SnakeGame {
     this.directionQueue.push(name);
   }
 
-  /** 推进一步：由主循环按 config.tickInterval 定时调用 */
+  /** 推进一步：由主循环按本局实际移动间隔定时调用 */
   update() {
     if (this.status !== GAME_STATUS.RUNNING) return;
 
@@ -145,25 +163,49 @@ class SnakeGame {
       this.direction = this.directionQueue.shift();
     }
 
-    // 3. 计算蛇头的下一个位置，并判断这一步会吃到哪个食物
-    const nextHead = this.getNextHead();
+    // 3. 计算蛇头下一步的原始位置
+    let nextHead = this.getNextHead();
+
+    // 4. 撞墙：低等难度穿墙到对面，其他难度直接结束
+    if (this.isOutOfBounds(nextHead)) {
+      if (!this.config.wrapWalls) {
+        this.endGame('wall');
+        return;
+      }
+      nextHead = this.wrapCell(nextHead);
+    }
+
+    // 5. 判断这一步会吃到哪个食物（穿墙后按最终落点判断）
     const eatenNormal = this.food !== null && isSameCell(nextHead, this.food);
     const eatenBonus = this.bonusFood !== null && isSameCell(nextHead, this.bonusFood);
-    const willEat = eatenNormal || eatenBonus;
+    const eatenSpecial = this.specialFood !== null && isSameCell(nextHead, this.specialFood);
+    // 特殊果实不增加长度，判断撞尾时按“不增长”处理
+    const willGrow = eatenNormal || eatenBonus;
 
-    // 4. 碰撞检测
-    // 扩展点：实现“穿墙模式”时，可在这里把越界坐标取模，而不是直接结束游戏
-    if (this.isOutOfBounds(nextHead)) {
-      this.endGame('wall');
+    // 6. 障碍物 / 自身碰撞
+    if (this.hitsObstacle(nextHead)) {
+      this.endGame('obstacle');
       return;
     }
-    if (this.hitsSelf(nextHead, willEat)) {
+    if (this.hitsSelf(nextHead, willGrow)) {
       this.endGame('self');
       return;
     }
 
-    // 5. 移动：在头部加一节；没吃到食物就去掉尾部一节，吃到则保留（即增长）
+    // 7. 移动：先加头；普通 / 金苹果会增长，特殊果实不会
     this.snake.unshift(nextHead);
+
+    // 特殊果实：不增长，吃掉后立即结算效果
+    if (eatenSpecial) {
+      const special = this.specialFood;
+      this.specialFood = null;
+      if (this.snake.length > 1) {
+        this.snake.pop();
+      }
+      this.applySpecialFood(special);
+      this.events.emit('eat', { ...this.getState(), foodType: special.type });
+      return;
+    }
 
     let foodEaten = null;
     if (eatenNormal) {
@@ -181,11 +223,20 @@ class SnakeGame {
       return;
     }
 
-    // 6. 结算：两种食物都只让蛇增长 1 节，区别只在分值
+    // 8. 结算：普通 / 金苹果都只让蛇增长 1 节，区别只在分值
     this.score += foodEaten.score;
     if (eatenNormal) {
       this.eatenFoodCount += 1;
     }
+
+    // 地狱难度：每吃一个普通苹果，障碍物换位置，并补充特殊果实
+    if (eatenNormal && this.config.moveObstaclesOnEat) {
+      this.moveObstacles();
+    }
+    if (eatenNormal && this.config.specialFoodEnabled) {
+      this.trySpawnSpecialFood();
+    }
+
     this.events.emit('eat', { ...this.getState(), foodType: foodEaten.type });
 
     // 地图已被蛇占满，无处放置食物，视为胜利
@@ -194,7 +245,7 @@ class SnakeGame {
       return;
     }
 
-    // 7. 吃够数量的普通食物后，尝试放出一个金苹果
+    // 9. 吃够数量的普通食物后，尝试放出一个金苹果
     if (eatenNormal && this.eatenFoodCount % this.config.bonusFoodEvery === 0) {
       this.trySpawnBonusFood();
     }
@@ -233,10 +284,75 @@ class SnakeGame {
     return { x: head.x + step.x, y: head.y + step.y };
   }
 
+  /**
+   * 生成障碍物坐标
+   * 必须避开蛇身和蛇头正前方若干格，否则开局就会被障碍物堵死
+   * @returns {{x: number, y: number}[]} 障碍物坐标数组
+   */
+  generateObstacles() {
+    if (!this.config.obstaclesEnabled) return [];
+
+    const { gridCols, gridRows, obstacleCount } = this.config;
+    const blocked = new Set();
+    const toKey = (cell) => `${cell.x},${cell.y}`;
+
+    // 蛇身所在的格子不能放障碍物
+    this.snake.forEach((segment) => blocked.add(toKey(segment)));
+
+    // 食物 / 金苹果 / 特殊果实所在格也不能放障碍物，避免生成后互相重叠
+    [this.food, this.bonusFood, this.specialFood].forEach((food) => {
+      if (food) blocked.add(toKey(food));
+    });
+
+    // 蛇头正前方留出一段安全通道，给玩家反应时间
+    const head = this.snake[0];
+    const step = DIRECTIONS[this.direction];
+    for (let i = 1; i <= OBSTACLE_SAFE_AHEAD; i++) {
+      const x = head.x + step.x * i;
+      const y = head.y + step.y * i;
+      if (x >= 0 && y >= 0 && x < gridCols && y < gridRows) {
+        blocked.add(`${x},${y}`);
+      }
+    }
+
+    const obstacles = [];
+    // 随机撒点；地图太小、空格不够时，允许少于配置的数量
+    const maxAttempts = gridCols * gridRows * 2;
+    for (let attempt = 0; attempt < maxAttempts && obstacles.length < obstacleCount; attempt++) {
+      const x = Math.floor(Math.random() * gridCols);
+      const y = Math.floor(Math.random() * gridRows);
+      const key = `${x},${y}`;
+      if (blocked.has(key)) continue;
+
+      blocked.add(key);
+      obstacles.push({ x, y });
+    }
+    return obstacles;
+  }
+
+  /** 地狱难度：吃掉普通苹果后，重新随机障碍物的位置 */
+  moveObstacles() {
+    this.obstacles = this.generateObstacles();
+  }
+
+  /** 本局实际移动间隔；速度果实会在此基础上继续加快 */
+  getTickInterval() {
+    return this.tickInterval;
+  }
+
   /** 是否超出地图边界 */
   isOutOfBounds(cell) {
     const { gridCols, gridRows } = this.config;
     return cell.x < 0 || cell.y < 0 || cell.x >= gridCols || cell.y >= gridRows;
+  }
+
+  /** 把越界坐标映射到地图另一侧（低等难度的穿墙模式） */
+  wrapCell(cell) {
+    const { gridCols, gridRows } = this.config;
+    return {
+      x: (cell.x + gridCols) % gridCols,
+      y: (cell.y + gridRows) % gridRows,
+    };
   }
 
   /**
@@ -250,14 +366,20 @@ class SnakeGame {
     return body.some((segment) => isSameCell(segment, cell));
   }
 
+  /** 是否撞到障碍物 */
+  hitsObstacle(cell) {
+    return this.obstacles.some((obstacle) => isSameCell(obstacle, cell));
+  }
+
   /**
-   * 格子是否被占用（蛇身、普通食物、金苹果都不能再生成新东西）
-   * 扩展点：加入“障碍物”后，应在这里把障碍物也视为占用
+   * 格子是否被占用（蛇身、普通食物、金苹果、障碍物都不能再生成新东西）
    */
   isOccupied(cell) {
     if (this.snake.some((segment) => isSameCell(segment, cell))) return true;
     if (this.food && isSameCell(this.food, cell)) return true;
     if (this.bonusFood && isSameCell(this.bonusFood, cell)) return true;
+    if (this.specialFood && isSameCell(this.specialFood, cell)) return true;
+    if (this.obstacles.some((obstacle) => isSameCell(obstacle, cell))) return true;
     return false;
   }
 
@@ -301,8 +423,40 @@ class SnakeGame {
   }
 
   /**
+   * 生成特殊果实：加速果实或缩短果实，场上最多同时 1 个
+   * @returns {{x: number, y: number, type: string, score: number} | null}
+   */
+  spawnSpecialFood() {
+    const cell = this.pickFreeCell();
+    if (cell === null) return null;
+    const type = Math.random() < 0.5 ? FOOD_TYPE.SPEED : FOOD_TYPE.SHRINK;
+    return { ...cell, type, score: 0 };
+  }
+
+  /** 特殊果实被吃掉后，吃普通苹果时按概率补充下一个 */
+  trySpawnSpecialFood() {
+    if (this.specialFood !== null) return;
+    if (Math.random() >= this.config.specialFoodChance) return;
+    this.specialFood = this.spawnSpecialFood();
+  }
+
+  /** 结算特殊果实效果：加速 / 缩短蛇身 */
+  applySpecialFood(food) {
+    if (food.type === FOOD_TYPE.SPEED) {
+      this.tickInterval = Math.max(
+        this.config.minTickInterval,
+        this.tickInterval - this.config.speedBoostPerFruit,
+      );
+      return;
+    }
+    if (food.type === FOOD_TYPE.SHRINK && this.snake.length > 1) {
+      this.snake.pop();
+    }
+  }
+
+  /**
    * 结束游戏
-   * @param {'wall' | 'self' | 'win'} reason 结束原因
+   * @param {'wall' | 'self' | 'win' | 'obstacle'} reason 结束原因
    */
   endGame(reason) {
     this.status = GAME_STATUS.OVER;
@@ -317,6 +471,10 @@ class SnakeGame {
       // 金苹果：没有时为 null，渲染器据此决定是否绘制
       bonusFood: this.bonusFood,
       bonusFoodTicksLeft: this.bonusFoodTicksLeft,
+      // 特殊果实：没有时为 null，渲染器据此决定是否绘制
+      specialFood: this.specialFood,
+      // 障碍物：未开启时是空数组，渲染器据此决定是否绘制
+      obstacles: this.obstacles,
       direction: this.direction,
       score: this.score,
       status: this.status,

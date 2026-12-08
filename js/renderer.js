@@ -50,19 +50,34 @@ class Renderer {
       snakeHead: read('--color-snake-head'),
       food: read('--color-food'),
       bonusFood: read('--color-bonus-food'),
+      obstacle: read('--color-obstacle'),
+      speedFood: read('--color-speed-food'),
+      shrinkFood: read('--color-shrink-food'),
+      specialMark: read('--color-special-mark'),
     };
   }
 
   /** 绘制一帧 */
   draw(state) {
     this.drawBoard();
+    // 障碍物画在食物和蛇下面，避免挡住蛇头
+    this.drawObstacles(state.obstacles);
     if (state.food) {
       this.drawFood(state.food);
     }
     if (state.bonusFood) {
       this.drawBonusFood(state.bonusFood);
     }
+    if (state.specialFood) {
+      this.drawSpecialFood(state.specialFood);
+    }
     this.drawSnake(state.snake);
+  }
+
+  /** 绘制障碍物：用与蛇身不同的深色圆角方块表示 */
+  drawObstacles(obstacles) {
+    if (!obstacles || obstacles.length === 0) return;
+    obstacles.forEach((obstacle) => this.drawCell(obstacle, this.colors.obstacle));
   }
 
   /** 绘制背景与网格线 */
@@ -143,6 +158,43 @@ class Renderer {
     }
     ctx.closePath();
     ctx.fill();
+  }
+
+  /**
+   * 绘制特殊果实：蓝色圆底 + 白色闪电表示加速，紫色圆底 + 白色减号表示缩短
+   * 全部用 Canvas 绘制，不引入图片素材
+   */
+  drawSpecialFood(food) {
+    const { ctx } = this;
+    const { cellSize } = this.config;
+    const centerX = food.x * cellSize + cellSize / 2;
+    const centerY = food.y * cellSize + cellSize / 2;
+    const isSpeed = food.type === FOOD_TYPE.SPEED;
+
+    ctx.fillStyle = isSpeed ? this.colors.speedFood : this.colors.shrinkFood;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, cellSize * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = this.colors.specialMark;
+    if (isSpeed) {
+      // 闪电图案
+      const s = cellSize;
+      ctx.beginPath();
+      ctx.moveTo(centerX + s * 0.04, centerY - s * 0.2);
+      ctx.lineTo(centerX - s * 0.12, centerY + s * 0.02);
+      ctx.lineTo(centerX - s * 0.01, centerY + s * 0.02);
+      ctx.lineTo(centerX - s * 0.05, centerY + s * 0.2);
+      ctx.lineTo(centerX + s * 0.14, centerY - s * 0.03);
+      ctx.lineTo(centerX + s * 0.03, centerY - s * 0.03);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // 减号图案
+      const width = cellSize * 0.32;
+      const height = cellSize * 0.09;
+      this.fillRoundRect(centerX - width / 2, centerY - height / 2, width, height, height / 2);
+    }
   }
 
   /** 绘制蛇（圆角方块，蛇头颜色更深） */
