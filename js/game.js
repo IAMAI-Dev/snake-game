@@ -30,6 +30,12 @@ const GAME_STATUS = Object.freeze({
   OVER: 'over', // 已结束
 });
 
+// 食物类型：普通食物与高分食物（金苹果），分值不同
+const FOOD_TYPE = Object.freeze({
+  NORMAL: 'normal', // 普通食物，吃掉得 CONFIG.scorePerFood 分
+  BONUS: 'bonus', // 高分食物，吃掉得 CONFIG.bonusFoodScore 分，限时消失
+});
+
 // 方向输入缓冲的最大长度：允许在一次移动间隔内连续按两个方向键（如快速“上 → 左”）
 const MAX_DIRECTION_QUEUE = 2;
 
@@ -67,6 +73,17 @@ class SnakeGame {
     this.directionQueue = [];
     this.score = 0;
     this.status = GAME_STATUS.READY;
+
+    // 本局已吃掉的普通食物数量，用来判断何时尝试放出金苹果
+    this.eatenFoodCount = 0;
+
+    // 高分食物：场上最多同时存在 1 个，没有时为 null；
+    // bonusFoodTicksLeft 是它的剩余存活步数，与本局节奏同步
+    this.bonusFood = null;
+    this.bonusFoodTicksLeft = 0;
+
+    // 先置空再生成，确保下面 isOccupied 判断时不会把旧的食物当成占用
+    this.food = null;
     this.food = this.spawnFood();
 
     this.events.emit('reset', this.getState());
@@ -105,16 +122,21 @@ class SnakeGame {
   update() {
     if (this.status !== GAME_STATUS.RUNNING) return;
 
-    // 1. 取出缓冲中的下一个方向
+    // 1. 高分食物按“步”倒计时：先扣一步，剩余步数归零就从场上消失
+    this.countDownBonusFood();
+
+    // 2. 取出缓冲中的下一个方向
     if (this.directionQueue.length > 0) {
       this.direction = this.directionQueue.shift();
     }
 
-    // 2. 计算蛇头的下一个位置
+    // 3. 计算蛇头的下一个位置，并判断这一步会吃到哪个食物
     const nextHead = this.getNextHead();
-    const willEat = this.food !== null && isSameCell(nextHead, this.food);
+    const eatenNormal = this.food !== null && isSameCell(nextHead, this.food);
+    const eatenBonus = this.bonusFood !== null && isSameCell(nextHead, this.bonusFood);
+    const willEat = eatenNormal || eatenBonus;
 
-    // 3. 碰撞检测
+    // 4. 碰撞检测
     // 扩展点：实现“穿墙模式”时，可在这里把越界坐标取模，而不是直接结束游戏
     if (this.isOutOfBounds(nextHead)) {
       this.endGame('wall');
@@ -125,20 +147,68 @@ class SnakeGame {
       return;
     }
 
-    // 4. 移动：在头部加一节；没吃到食物就去掉尾部一节，吃到则保留（即增长）
+    // 5. 移动：在头部加一节；没吃到食物就去掉尾部一节，吃到则保留（即增长）
     this.snake.unshift(nextHead);
-    if (willEat) {
-      this.score += this.config.scorePerFood;
-      this.food = this.spawnFood();
-      this.events.emit('eat', this.getState());
 
-      // 地图已被蛇占满，无处放置食物，视为胜利
-      if (this.food === null) {
-        this.endGame('win');
-      }
-    } else {
-      this.snake.pop();
+    let foodEaten = null;
+    if (eatenNormal) {
+      foodEaten = this.food;
+      this.food = this.spawnFood();
     }
+    if (eatenBonus) {
+      foodEaten = this.bonusFood;
+      this.bonusFood = null;
+      this.bonusFoodTicksLeft = 0;
+    }
+
+    if (foodEaten === null) {
+      this.snake.pop();
+      return;
+    }
+
+    // 6. 结算：两种食物都只让蛇增长 1 节，区别只在分值
+    this.score += foodEaten.score;
+    if (eatenNormal) {
+      this.eatenFoodCount += 1;
+    }
+    this.events.emit('eat', { ...this.getState(), foodType: foodEaten.type });
+
+    // 地图已被蛇占满，无处放置食物，视为胜利
+    if (this.food === null) {
+      this.endGame('win');
+      return;
+    }
+
+    // 7. 吃够数量的普通食物后，尝试放出一个金苹果
+    if (eatenNormal && this.eatenFoodCount % this.config.bonusFoodEvery === 0) {
+      this.trySpawnBonusFood();
+    }
+  }
+
+  /**
+   * 高分食物的倒计时
+   * 用“步数”而不是定时器：暂停游戏时 update 不再被调用，倒计时自然也会停下
+   */
+  countDownBonusFood() {
+    if (this.bonusFood === null) return;
+
+    this.bonusFoodTicksLeft -= 1;
+    if (this.bonusFoodTicksLeft <= 0) {
+      this.bonusFood = null;
+      this.bonusFoodTicksLeft = 0;
+    }
+  }
+
+  /** 达到出现条件时尝试放出金苹果；场上已有、概率未命中或没有空格子时都不生成 */
+  trySpawnBonusFood() {
+    if (this.bonusFood !== null) return;
+    if (Math.random() >= this.config.bonusFoodChance) return;
+
+    const bonusFood = this.spawnBonusFood();
+    if (bonusFood === null) return;
+
+    this.bonusFood = bonusFood;
+    this.bonusFoodTicksLeft = this.config.bonusFoodLifeTicks;
   }
 
   /** 根据当前方向计算蛇头下一步的位置 */
@@ -166,18 +236,21 @@ class SnakeGame {
   }
 
   /**
-   * 格子是否被占用（食物不能生成在被占用的格子上）
+   * 格子是否被占用（蛇身、普通食物、金苹果都不能再生成新东西）
    * 扩展点：加入“障碍物”后，应在这里把障碍物也视为占用
    */
   isOccupied(cell) {
-    return this.snake.some((segment) => isSameCell(segment, cell));
+    if (this.snake.some((segment) => isSameCell(segment, cell))) return true;
+    if (this.food && isSameCell(this.food, cell)) return true;
+    if (this.bonusFood && isSameCell(this.bonusFood, cell)) return true;
+    return false;
   }
 
   /**
-   * 在随机空格子上生成食物
+   * 在随机空格子上挑一个格子
    * @returns {{x: number, y: number} | null} 没有空格子时返回 null
    */
-  spawnFood() {
+  pickFreeCell() {
     const { gridCols, gridRows } = this.config;
     const freeCells = [];
     for (let y = 0; y < gridRows; y++) {
@@ -190,6 +263,26 @@ class SnakeGame {
     }
     if (freeCells.length === 0) return null;
     return freeCells[Math.floor(Math.random() * freeCells.length)];
+  }
+
+  /**
+   * 生成普通食物
+   * @returns {{x: number, y: number, type: string, score: number} | null} 没有空格子时返回 null
+   */
+  spawnFood() {
+    const cell = this.pickFreeCell();
+    if (cell === null) return null;
+    return { ...cell, type: FOOD_TYPE.NORMAL, score: this.config.scorePerFood };
+  }
+
+  /**
+   * 生成高分食物（金苹果）
+   * @returns {{x: number, y: number, type: string, score: number} | null} 没有空格子时返回 null
+   */
+  spawnBonusFood() {
+    const cell = this.pickFreeCell();
+    if (cell === null) return null;
+    return { ...cell, type: FOOD_TYPE.BONUS, score: this.config.bonusFoodScore };
   }
 
   /**
@@ -206,6 +299,9 @@ class SnakeGame {
     return {
       snake: this.snake,
       food: this.food,
+      // 金苹果：没有时为 null，渲染器据此决定是否绘制
+      bonusFood: this.bonusFood,
+      bonusFoodTicksLeft: this.bonusFoodTicksLeft,
       direction: this.direction,
       score: this.score,
       status: this.status,
