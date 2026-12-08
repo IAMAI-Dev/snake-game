@@ -118,6 +118,9 @@ body {
   border-radius: var(--radius-md);
   overflow: hidden;
   line-height: 0; /* 去掉 canvas 下方的行内空隙 */
+  /* 不跟随 .app 拉宽：棋盘宽度始终与画布一致，小地图时不会出现两侧空带 */
+  align-self: center;
+  max-width: 100%;
 }
 
 .board-canvas {
@@ -314,6 +317,43 @@ body {
     padding: 10px 30px;
     font-size: 1.1rem;
   }
+
+  /* 手机上棋盘只有约 300px 高，操作说明会把菜单顶出棋盘；
+     移动 / 暂停按键在棋盘下方的页脚已有提示，这里隐藏说明，保证菜单完整可见 */
+  .board .instructions {
+    display: none;
+  }
+}
+
+/* ====== 小地图适配 ======
+   小地图棋盘只有约 386px 高，默认菜单卡片会超出棋盘、被 overflow: hidden 裁切；
+   按 data-map-size="small" 压缩卡片的内边距、字号和间距，保证按钮完整可见。 */
+.board[data-map-size="small"] .menu-card {
+  padding: 18px 16px;
+  width: calc(100% - 24px);
+  max-width: none;
+}
+
+.board[data-map-size="small"] .overlay-title {
+  font-size: 1.7rem;
+  margin-bottom: 10px;
+}
+
+.board[data-map-size="small"] .instructions {
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.board[data-map-size="small"] .overlay-message {
+  font-size: 0.95rem;
+  margin-bottom: 10px;
+}
+
+.board[data-map-size="small"] .button {
+  padding: 9px 28px;
+  font-size: 1rem;
 }
 
 /* ==========================================================================

@@ -12,6 +12,9 @@ function setupMapSize(game, renderer, config) {
   const options = document.getElementById('map-size-options');
   if (!container || !options) return;
 
+  // 棋盘元素：把当前尺寸写到 data-map-size 上，CSS 据此调整开始 / 结束菜单
+  const board = document.querySelector('.board');
+
   // { small: <button>, medium: <button>, ... }
   const buttons = {};
 
@@ -39,7 +42,7 @@ function setupMapSize(game, renderer, config) {
     return activeKey || keys[0];
   }
 
-  /** 高亮当前生效的尺寸 */
+  /** 高亮当前生效的尺寸，并同步给棋盘，供 CSS 适配菜单大小 */
   function syncActiveButton() {
     const activeKey = findActiveKey();
     Object.entries(buttons).forEach(([key, button]) => {
@@ -47,6 +50,9 @@ function setupMapSize(game, renderer, config) {
       button.classList.toggle('is-active', isActive);
       button.setAttribute('aria-pressed', String(isActive));
     });
+    if (board) {
+      board.dataset.mapSize = activeKey;
+    }
   }
 
   /** 切换到指定尺寸 */
