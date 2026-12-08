@@ -187,3 +187,120 @@ body {
   color: var(--color-muted);
   text-align: center;
 }
+
+/* ==========================================================================
+   排行榜（对应 js/features/leaderboard.js）
+   ========================================================================== */
+.leaderboard {
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+
+.leaderboard:focus {
+  outline: none;
+}
+
+.leaderboard-list {
+  width: 100%;
+  max-width: 340px;
+  max-height: 200px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: 14px;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.leaderboard-item {
+  display: grid;
+  grid-template-columns: 2em 1fr auto;
+  gap: 2px 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.leaderboard-item:nth-child(odd) {
+  background: var(--color-bg);
+}
+
+.leaderboard-rank {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaderboard-score {
+  font-weight: 600;
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-meta {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+/* 录入昵称的小表单 */
+.record-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+  text-align: left;
+}
+
+.record-form[hidden] {
+  display: none;
+}
+
+.record-label {
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.record-input {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-board-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.record-input:focus-visible {
+  outline: 3px solid rgba(47, 158, 114, 0.35);
+  outline-offset: 2px;
+}
+
+.leaderboard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* 小号 / 次要按钮，供设置区与排行榜使用 */
+.button--small {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+.button--ghost {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-board-border);
+}

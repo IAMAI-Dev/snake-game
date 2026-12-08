@@ -29,6 +29,11 @@ const CONFIRM_KEYS = Object.freeze(['Space', 'Enter']);
  */
 function bindKeyboard({ onDirection, onConfirm }) {
   window.addEventListener('keydown', (event) => {
+    // 焦点在带 data-ignore-keys 的面板内时（例如填写排行榜昵称），不当作游戏操作
+    if (event.target && typeof event.target.closest === 'function' && event.target.closest('[data-ignore-keys]')) {
+      return;
+    }
+
     const direction = KEY_DIRECTION_MAP[event.code];
     if (direction) {
       event.preventDefault(); // 阻止方向键滚动页面

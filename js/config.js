@@ -38,4 +38,7 @@ const CONFIG = {
   // 金苹果的存在时长，单位是“步”而不用毫秒：
   // 这样它与游戏节奏同步，以后暂停游戏时也不会偷偷倒计时
   bonusFoodLifeTicks: 20,
+
+  // 排行榜最多展示并保留多少名
+  leaderboardSize: 10,
 };

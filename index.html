@@ -17,8 +17,10 @@
       </div>
     </header>
 
-    <!-- 预留：后续的设置控件（主题、难度、地图尺寸等）放在这里，有内容后去掉 hidden -->
-    <section id="settings" class="settings" hidden></section>
+    <!-- 设置区：主题、难度、地图尺寸等控件后续也加在这里 -->
+    <section id="settings" class="settings">
+      <button id="leaderboard-button" class="button button--ghost button--small" type="button">排行榜</button>
+    </section>
 
     <!-- 游戏区域：Canvas 画布 + HTML 遮罩层（开始 / 结束提示） -->
     <div class="board">
@@ -27,6 +29,29 @@
         <p id="overlay-title" class="overlay-title">贪吃蛇</p>
         <p id="overlay-message" class="overlay-message">按 空格键 或 方向键 开始</p>
         <button id="start-button" class="button" type="button">开始游戏</button>
+      </div>
+
+      <!-- 排行榜：默认隐藏，由 js/features/leaderboard.js 控制 -->
+      <div id="leaderboard" class="overlay leaderboard is-hidden" tabindex="-1" data-ignore-keys>
+        <p id="leaderboard-title" class="overlay-title">排行榜 TOP 10</p>
+
+        <!-- 本局进入前 10 名时显示，用于填写昵称 -->
+        <form id="record-form" class="record-form" hidden>
+          <label class="record-label" for="record-name">
+            本局得分 <strong id="record-score">0</strong>，留个昵称再上榜：
+          </label>
+          <input id="record-name" class="record-input" type="text" maxlength="10" placeholder="玩家" autocomplete="off">
+          <button class="button button--small" type="submit">保存</button>
+          <button id="record-skip" class="button button--ghost button--small" type="button">跳过</button>
+        </form>
+
+        <ol id="leaderboard-list" class="leaderboard-list"></ol>
+        <p id="leaderboard-empty" class="overlay-message">还没有记录，先玩一局吧</p>
+
+        <div class="leaderboard-actions">
+          <button id="leaderboard-clear" class="button button--ghost button--small" type="button">清空记录</button>
+          <button id="leaderboard-close" class="button button--small" type="button">关闭</button>
+        </div>
       </div>
     </div>
 
@@ -46,6 +71,7 @@
   <script src="js/ui.js"></script>
   <script src="js/input.js"></script>
   <!-- 新增功能脚本放在这里 -->
+  <script src="js/features/leaderboard.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,263 @@
+/**
+ * 本地排行榜（记录方向）
+ *
+ * 把每一局的成绩保存在 localStorage 中，最多展示前 N 名。
+ * 只通过事件总线接入：
+ *   - start    记录开局时间，用于计算本局用时
+ *   - gameover 判断本局是否进入前 N 名，并弹出昵称输入
+ * 不修改 game.js 的规则，也不碰 Canvas 绘制。
+ */
+
+// 存储键带版本号：以后数据结构变化时可以兼容旧数据
+const LEADERBOARD_STORAGE_KEY = 'snake.leaderboard.v1';
+
+/**
+ * 初始化排行榜
+ * @param {EventBus} events 事件总线
+ */
+function setupLeaderboard(events) {
+  const panel = document.getElementById('leaderboard');
+  const titleElement = document.getElementById('leaderboard-title');
+  const listElement = document.getElementById('leaderboard-list');
+  const emptyElement = document.getElementById('leaderboard-empty');
+  const formElement = document.getElementById('record-form');
+  const scoreElement = document.getElementById('record-score');
+  const nameInput = document.getElementById('record-name');
+  const skipButton = document.getElementById('record-skip');
+  const openButton = document.getElementById('leaderboard-button');
+  const closeButton = document.getElementById('leaderboard-close');
+  const clearButton = document.getElementById('leaderboard-clear');
+
+  // 任何一个元素缺失都直接返回，避免一个模块报错拖垮整个游戏
+  if (!panel || !listElement || !formElement || !nameInput) {
+    console.warn('[排行榜] 页面结构不完整，模块未启用');
+    return;
+  }
+
+  const size = CONFIG.leaderboardSize || 10;
+
+  let records = readRecords();
+  let pendingResult = null; // 等待保存的本局成绩
+  let startTime = 0; // 本局开始时间（performance.now 的时间戳）
+
+  // ---------- 数据读写 ----------
+
+  /** 从 localStorage 读取榜单，数据损坏时回退为空数组 */
+  function readRecords() {
+    try {
+      const raw = localStorage.getItem(LEADERBOARD_STORAGE_KEY);
+      if (!raw) return [];
+      const data = JSON.parse(raw);
+      if (!Array.isArray(data)) return [];
+      return data
+        .filter((item) => item && typeof item.name === 'string' && Number.isFinite(item.score))
+        .sort(compareRecords)
+        .slice(0, size);
+    } catch (error) {
+      console.warn('[排行榜] 读取本地记录失败：', error);
+      return [];
+    }
+  }
+
+  /** 写入 localStorage；空榜单直接删除键，避免留下空数组 */
+  function writeRecords(list) {
+    try {
+      if (list.length === 0) {
+        localStorage.removeItem(LEADERBOARD_STORAGE_KEY);
+      } else {
+        localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(list));
+      }
+    } catch (error) {
+      console.warn('[排行榜] 写入本地记录失败：', error);
+    }
+  }
+
+  /** 分数高的在前；分数相同则先达成的在前 */
+  function compareRecords(a, b) {
+    if (b.score !== a.score) return b.score - a.score;
+    return (a.ts || 0) - (b.ts || 0);
+  }
+
+  // ---------- 界面 ----------
+
+  /** 重新渲染列表与空状态 */
+  function render() {
+    listElement.textContent = '';
+
+    records.forEach((record, index) => {
+      const item = document.createElement('li');
+      item.className = 'leaderboard-item';
+
+      const rank = document.createElement('span');
+      rank.className = 'leaderboard-rank';
+      rank.textContent = String(index + 1);
+
+      const name = document.createElement('span');
+      name.className = 'leaderboard-name';
+      // 用 textContent 而不是 innerHTML，昵称里有 < > 也不会出问题
+      name.textContent = record.name;
+
+      const score = document.createElement('span');
+      score.className = 'leaderboard-score';
+      score.textContent = record.score + ' 分';
+
+      const meta = document.createElement('span');
+      meta.className = 'leaderboard-meta';
+      meta.textContent =
+        '长度 ' + (record.length || 0) +
+        ' · 用时 ' + formatDuration(record.duration) +
+        ' · ' + formatDate(record.ts);
+
+      item.append(rank, name, score, meta);
+      listElement.appendChild(item);
+    });
+
+    const isEmpty = records.length === 0;
+    emptyElement.hidden = !isEmpty;
+    listElement.hidden = isEmpty;
+  }
+
+  /**
+   * 打开面板
+   * @param {'list' | 'submit'} mode submit 模式会显示昵称输入框
+   */
+  function openPanel(mode) {
+    panel.classList.remove('is-hidden');
+    formElement.hidden = mode !== 'submit';
+
+    if (mode === 'submit' && pendingResult) {
+      titleElement.textContent = '本局 ' + pendingResult.score + ' 分，进入 TOP ' + size;
+      scoreElement.textContent = String(pendingResult.score);
+      nameInput.value = '';
+      nameInput.focus();
+    } else {
+      titleElement.textContent = '排行榜 TOP ' + size;
+      panel.focus();
+    }
+
+    render();
+  }
+
+  /** 关闭面板；未保存的成绩直接丢弃 */
+  function closePanel() {
+    panel.classList.add('is-hidden');
+    formElement.hidden = true;
+    pendingResult = null;
+    releaseFocus();
+  }
+
+  /** 把焦点从面板移走：否则空格会被“已隐藏的按钮”吃掉，游戏无法重新开始 */
+  function releaseFocus() {
+    const active = document.activeElement;
+    if (!active) return;
+    if (active === panel || panel.contains(active)) {
+      active.blur();
+    }
+  }
+
+  /** 本局分数是否够进榜 */
+  function canEnter(score) {
+    if (score <= 0) return false;
+    if (records.length < size) return true;
+    return score > records[size - 1].score;
+  }
+
+  /** 保存本局成绩 */
+  function savePendingResult() {
+    if (!pendingResult) return;
+
+    const name = (nameInput.value || '').trim().slice(0, 10) || '玩家';
+
+    records.push({
+      name: name,
+      score: pendingResult.score,
+      length: pendingResult.length,
+      duration: pendingResult.duration,
+      ts: Date.now(),
+    });
+    records.sort(compareRecords);
+    records = records.slice(0, size);
+    writeRecords(records);
+
+    pendingResult = null;
+    formElement.hidden = true;
+    titleElement.textContent = '排行榜 TOP ' + size;
+    render();
+    panel.focus();
+  }
+
+  /** 秒数 → m:ss */
+  function formatDuration(seconds) {
+    const total = Number.isFinite(seconds) ? seconds : 0;
+    const minutes = Math.floor(total / 60);
+    const rest = total % 60;
+    return minutes + ':' + String(rest).padStart(2, '0');
+  }
+
+  /** 时间戳 → MM-DD HH:mm */
+  function formatDate(ts) {
+    if (!ts) return '—';
+    const date = new Date(ts);
+    const pad = (value) => String(value).padStart(2, '0');
+    return pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+      ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  // ---------- 事件与交互 ----------
+
+  events.on('start', () => {
+    startTime = performance.now();
+    // 新的一局开始，收起可能还开着的面板
+    panel.classList.add('is-hidden');
+    formElement.hidden = true;
+    pendingResult = null;
+    releaseFocus();
+  });
+
+  events.on('gameover', (state) => {
+    const duration = startTime > 0 ? Math.round((performance.now() - startTime) / 1000) : 0;
+    startTime = 0;
+
+    if (!canEnter(state.score)) return;
+
+    pendingResult = {
+      score: state.score,
+      length: state.snake.length,
+      duration: duration,
+    };
+    openPanel('submit');
+  });
+
+  openButton.addEventListener('click', () => openPanel('list'));
+  closeButton.addEventListener('click', closePanel);
+
+  skipButton.addEventListener('click', () => {
+    pendingResult = null;
+    formElement.hidden = true;
+    titleElement.textContent = '排行榜 TOP ' + size;
+    render();
+    panel.focus();
+  });
+
+  formElement.addEventListener('submit', (event) => {
+    event.preventDefault(); // 阻止表单默认的页面刷新
+    savePendingResult();
+  });
+
+  clearButton.addEventListener('click', () => {
+    if (records.length === 0) return;
+    if (!window.confirm('确定清空全部本地记录吗？')) return;
+    records = [];
+    writeRecords(records);
+    render();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !panel.classList.contains('is-hidden')) {
+      event.preventDefault();
+      closePanel();
+    }
+  });
+
+  render();
+}

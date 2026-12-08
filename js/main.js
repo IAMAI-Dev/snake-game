@@ -11,6 +11,10 @@
   const events = new EventBus();
   const ui = new GameUI();
 
+  // ---------- 新增功能模块 ----------
+  // 在创建 SnakeGame 之前接入，确保不会漏掉任何事件（构造时就会触发一次 reset）
+  setupLeaderboard(events);
+
   // 上一次推进游戏逻辑的时间戳（毫秒），供主循环计时使用
   let lastTickTime = 0;
 
