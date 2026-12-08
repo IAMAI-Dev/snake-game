@@ -356,6 +356,38 @@ body {
   font-size: 1rem;
 }
 
+/* ====== 中地图适配 ======
+   中地图棋盘约 482px，默认卡片几乎顶满上下边缘；压缩一档留出呼吸空间，
+   卡片比例也更接近方形，不会显得又高又满。手机上棋盘会缩到 300px 左右，
+   仍走上面的窄屏样式，不受这里影响。 */
+@media (min-width: 501px) {
+  .board[data-map-size="medium"] .menu-card {
+    padding: 30px 28px;
+  }
+
+  .board[data-map-size="medium"] .overlay-title {
+    font-size: 2rem;
+    margin-bottom: 14px;
+  }
+
+  .board[data-map-size="medium"] .instructions {
+    padding: 12px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+    line-height: 1.65;
+  }
+
+  .board[data-map-size="medium"] .overlay-message {
+    font-size: 1rem;
+    margin-bottom: 14px;
+  }
+
+  .board[data-map-size="medium"] .button {
+    padding: 10px 32px;
+    font-size: 1.05rem;
+  }
+}
+
 /* ==========================================================================
    设置区域：地图尺寸切换（小 / 中 / 大）
    ========================================================================== */
