@@ -17,10 +17,16 @@
       </div>
     </header>
 
-    <!-- 设置区域：地图尺寸切换（小 / 中 / 大），按钮由 js/features/map-size.js 根据配置生成 -->
+    <!-- 设置区域：地图尺寸 / 难度切换，按钮由 js/features/ 下对应脚本根据配置生成 -->
     <section id="settings" class="settings" hidden>
-      <span class="settings-label">地图尺寸</span>
-      <div id="map-size-options" class="segmented" role="group" aria-label="地图尺寸"></div>
+      <div class="settings-group">
+        <span class="settings-label">地图尺寸</span>
+        <div id="map-size-options" class="segmented" role="group" aria-label="地图尺寸"></div>
+      </div>
+      <div class="settings-group">
+        <span class="settings-label">难度</span>
+        <div id="difficulty-options" class="segmented" role="group" aria-label="游戏难度"></div>
+      </div>
     </section>
 
     <!-- 游戏区域：Canvas 画布 + HTML 遮罩层（开始 / 结束提示） -->
@@ -59,6 +65,7 @@
   <script src="js/input.js"></script>
   <!-- 新增功能脚本放在这里 -->
   <script src="js/features/map-size.js"></script>
+  <script src="js/features/difficulty.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
