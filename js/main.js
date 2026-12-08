@@ -27,6 +27,15 @@
     lastTickTime = performance.now(); // 从开始时刻重新计时，避免第一步来得太快
   });
 
+  events.on('pause', () => {
+    ui.showOverlay('已暂停', '按 P 或 Esc 继续', '继续游戏');
+  });
+
+  events.on('resume', () => {
+    ui.hideOverlay();
+    lastTickTime = performance.now(); // 恢复时重新计时，避免暂停时间造成连续移动
+  });
+
   events.on('eat', (state) => {
     ui.updateScore(state.score);
   });
@@ -53,9 +62,22 @@
     onConfirm() {
       game.start(); // 游戏进行中时调用无效果；结束后调用会自动重置并开始
     },
+    onPause() {
+      if (game.status === GAME_STATUS.RUNNING) {
+        game.pause();
+      } else if (game.status === GAME_STATUS.PAUSED) {
+        game.resume();
+      }
+    },
   });
 
-  ui.onStartClick(() => game.start());
+  ui.onStartClick(() => {
+    if (game.status === GAME_STATUS.PAUSED) {
+      game.resume();
+    } else {
+      game.start();
+    }
+  });
 
   // ---------- 主循环 ----------
   // requestAnimationFrame 负责每帧绘制；游戏逻辑按 CONFIG.tickInterval 定时推进
