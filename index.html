@@ -14,6 +14,8 @@
       <div class="scoreboard">
         <span class="scoreboard-label">得分</span>
         <span id="score" class="scoreboard-value">0</span>
+        <span class="scoreboard-label">最高分</span>
+        <span id="best-score" class="scoreboard-value">0</span>
       </div>
     </header>
 
@@ -43,7 +45,7 @@
     </div>
 
     <footer class="hint">
-      方向键 / WASD 控制方向 · 空格 / 回车 开始或重新开始
+      方向键 / WASD 控制方向 · 空格 / 回车 开始或重新开始 · P / Esc 暂停或继续
     </footer>
   </main>
 
@@ -59,6 +61,7 @@
   <script src="js/input.js"></script>
   <!-- 新增功能脚本放在这里 -->
   <script src="js/features/map-size.js"></script>
+  <script src="js/features/best-score.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
