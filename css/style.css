@@ -321,6 +321,26 @@ body {
 .leaderboard {
   padding: 16px 20px;
   overflow-y: auto;
+  /* main 把 .overlay 改成了深色半透明背景，排行榜需要不透明底色，
+     否则会透出底下的游戏画面与“已暂停”提示，产生重影 */
+  background: var(--color-surface);
+  backdrop-filter: none;
+  border-radius: 0;
+}
+
+/* 面板标题：.overlay-title 被主菜单放大到 2.5rem，这里收回正常字号，避免折行 */
+#leaderboard-title {
+  font-size: 20px;
+  margin-bottom: 4px;
+  color: var(--color-text);
+}
+
+/* 空态提示：.overlay-message 被主菜单改成红色加粗，这里恢复成次要说明文字 */
+#leaderboard-empty {
+  margin-bottom: 4px;
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: normal;
 }
 
 .leaderboard:focus {
@@ -330,7 +350,7 @@ body {
 .leaderboard-list {
   width: 100%;
   max-width: 340px;
-  max-height: 200px;
+  max-height: 260px;
   margin: 0;
   padding: 0;
   overflow-y: auto;
