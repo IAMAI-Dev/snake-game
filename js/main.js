@@ -51,6 +51,9 @@
   const game = new SnakeGame(CONFIG, events);
   const renderer = new Renderer(canvas, CONFIG);
 
+  // ---------- 设置：地图尺寸切换（小 / 中 / 大） ----------
+  setupMapSize(game, renderer, CONFIG);
+
   // ---------- 绑定输入 ----------
   bindKeyboard({
     onDirection(direction) {
