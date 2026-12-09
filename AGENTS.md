@@ -27,6 +27,7 @@
 | `js/renderer.js` | Canvas 绘制：`Renderer` 类 | 修改游戏状态 |
 | `js/ui.js` | Canvas 以外的 DOM：`GameUI` 类 | 写游戏规则 |
 | `js/input.js` | 按键映射：`bindKeyboard()` | 直接修改游戏数据 |
+| `js/touch-input.js` | 触控映射：`bindTouch()` 滑动手势、`bindTouchPad()` 虚拟方向键 | 直接修改游戏数据 |
 | `js/main.js` | 组装模块、订阅事件、主循环 | 堆积大段功能代码 |
 | `css/style.css` | 全部样式；`:root` 中的 CSS 变量也是 Canvas 配色来源 | 在 JS 中硬编码颜色 |
 
@@ -43,6 +44,7 @@
   - `gameover`：游戏结束，额外字段 `reason`：`'wall' | 'self' | 'win'`
   新增事件请在 `js/events.js` 顶部注释中登记。
 - **配置**：`CONFIG.tickInterval` 每帧读取，修改即生效；修改 `gridCols` / `gridRows` / `cellSize` 后需调用 `game.reset()` 与 `renderer.resize()`。
+- **触控**：滑动距离阈值在 `CONFIG.swipeThreshold`；键盘、滑动、虚拟方向键在 `main.js` 中共用同一个方向处理函数，因此“准备态直接开始”“禁止掉头”等规则对三种输入方式一致。
 - **主题**：Canvas 颜色来自 CSS 变量 `--color-board`、`--color-grid`、`--color-snake`、`--color-snake-head`、`--color-food`、`--color-bonus-food`；修改变量后调用 `renderer.loadTheme()`。
 
 ## 预留扩展点
