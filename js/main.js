@@ -11,10 +11,6 @@
   const events = new EventBus();
   const ui = new GameUI();
 
-  // ---------- 新增功能模块 ----------
-  // 在创建 SnakeGame 之前接入，确保不会漏掉任何事件（构造时就会触发一次 reset）
-  setupLeaderboard(events, { getGame: () => game });
-
   // 上一次推进游戏逻辑的时间戳（毫秒），供主循环计时使用
   let lastTickTime = 0;
 
@@ -45,7 +41,11 @@
   });
 
   events.on('gameover', (state) => {
-    const title = state.reason === 'win' ? '你赢了！' : '游戏结束';
+    const titleMap = {
+      win: '你赢了！',
+      obstacle: '撞到障碍物了',
+    };
+    const title = titleMap[state.reason] || '游戏结束';
     ui.showOverlay(title, `本局得分：${state.score}`, '重新开始');
   });
 
@@ -55,14 +55,32 @@
   const game = new SnakeGame(CONFIG, events);
   const renderer = new Renderer(canvas, CONFIG);
 
+  // ---------- 新增功能模块 ----------
+  // 在 game 创建后接入：getGame 可以直接取得实例，面板暂停 / 恢复时无需延迟读取
+  setupLeaderboard(events, { getGame: () => game });
+
+  // ---------- 设置：地图尺寸切换（小 / 中 / 大） ----------
+  setupMapSize(game, renderer, CONFIG);
+
+  // ---------- 设置：游戏难度（低等 / 中等 / 高等） ----------
+  setupDifficulty(game, CONFIG);
+
   // ---------- 绑定输入 ----------
-  bindKeyboard({
+  // 键盘、滑动、虚拟方向键共用同一个方向处理函数，
+  // 保证三种输入方式在“准备态直接开始”“禁止掉头”等规则上完全一致
+  function handleDirection(direction) {
+    // 准备状态下按方向键可直接开始游戏
+    if (game.status === GAME_STATUS.READY) {
+      game.start();
+    }
+    game.setDirection(direction);
+  }
+
+  const keyboard = bindKeyboard({
     onDirection(direction) {
-      // 准备状态下按方向键可直接开始游戏
-      if (game.status === GAME_STATUS.READY) {
-        game.start();
-      }
-      game.setDirection(direction);
+      handleDirection(direction);
+      // 返回值决定是否开始长按加速计时：只有游戏进行中才计时
+      return game.status === GAME_STATUS.RUNNING;
     },
     onConfirm() {
       game.start(); // 游戏进行中时调用无效果；结束后调用会自动重置并开始
@@ -75,6 +93,17 @@
       }
     },
   });
+  events.on('gameover', keyboard.clearHeldKeys);
+
+  // 触控滑动：绑定在画布容器上，这样准备状态下隔着遮罩层滑动也能开始游戏
+  bindTouch(document.querySelector('.board'), {
+    onDirection: handleDirection,
+    threshold: CONFIG.swipeThreshold,
+  });
+
+  bindTouchPad(document.getElementById('touch-pad'), {
+    onDirection: handleDirection,
+  });
 
   ui.onStartClick(() => {
     if (game.status === GAME_STATUS.PAUSED) {
@@ -85,9 +114,13 @@
   });
 
   // ---------- 主循环 ----------
-  // requestAnimationFrame 负责每帧绘制；游戏逻辑按 CONFIG.tickInterval 定时推进
+  // requestAnimationFrame 负责每帧绘制；基础间隔来自本局状态，长按方向键时临时加速
   function loop(now) {
-    if (now - lastTickTime >= CONFIG.tickInterval) {
+    const baseTickInterval = game.getTickInterval();
+    const tickInterval = keyboard.isBoosting(game.direction, now)
+      ? Math.min(baseTickInterval, CONFIG.boostTickInterval)
+      : baseTickInterval;
+    if (now - lastTickTime >= tickInterval) {
       game.update();
       lastTickTime = now;
     }

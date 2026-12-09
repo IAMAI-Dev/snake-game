@@ -12,7 +12,10 @@
  * 不修改 game.js 的规则，也不碰 Canvas 绘制。
  *
  * 面板打开时会通过 options.getGame() 暂停游戏，关闭时再恢复；
- * 因为 main.js 里 game 的创建晚于本模块，所以传的是“取 game 的函数”而不是实例。
+ * main.js 在 game 创建后调用本模块，传的是“取 game 的函数”，避免直接耦合实例。
+ *
+ * 记录中额外保存本局的 difficulty / mapSize（旧记录可以没有这两个字段）；
+ * 用时统计会扣除暂停时间，避免暂停越久成绩越差。
  */
 
 // 存储键带版本号：以后数据结构变化时可以兼容旧数据
@@ -54,6 +57,8 @@ function setupLeaderboard(events, options) {
   let startTime = 0; // 本局开始时间（performance.now 的时间戳）
   let currentMode = 'list'; // 'list' 浏览榜单 | 'submit' 填写昵称
   let pausedByPanel = false; // 面板打开时是否由面板暂停了游戏
+  let pausedAt = 0; // 当前暂停段的开始时间
+  let pausedTotal = 0; // 本局累计暂停时长（毫秒）
 
   // ---------- 数据读写 ----------
 
@@ -118,10 +123,14 @@ function setupLeaderboard(events, options) {
 
       const meta = document.createElement('span');
       meta.className = 'leaderboard-meta';
-      meta.textContent =
-        '长度 ' + (record.length || 0) +
-        ' · 用时 ' + formatDuration(record.duration) +
-        ' · ' + formatDate(record.ts);
+      const metaParts = [
+        '长度 ' + (record.length || 0),
+        '用时 ' + formatDuration(record.duration),
+      ];
+      const modeLabel = formatMode(record);
+      if (modeLabel) metaParts.push(modeLabel);
+      metaParts.push(formatDate(record.ts));
+      meta.textContent = metaParts.join(' · ');
 
       item.append(rank, name, score, meta);
       listElement.appendChild(item);
@@ -282,6 +291,8 @@ function setupLeaderboard(events, options) {
       score: pendingResult.score,
       length: pendingResult.length,
       duration: pendingResult.duration,
+      difficulty: pendingResult.difficulty,
+      mapSize: pendingResult.mapSize,
       ts: Date.now(),
     });
     records.sort(compareRecords);
@@ -301,10 +312,24 @@ function setupLeaderboard(events, options) {
 
   /** 秒数 → m:ss */
   function formatDuration(seconds) {
-    const total = Number.isFinite(seconds) ? seconds : 0;
+    const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
     const minutes = Math.floor(total / 60);
     const rest = total % 60;
     return minutes + ':' + String(rest).padStart(2, '0');
+  }
+
+  /** 难度 / 地图键 → 展示文案；旧记录没有这两个字段时返回空字符串 */
+  function formatMode(record) {
+    const difficulty = typeof DIFFICULTY_PRESETS !== 'undefined' && record.difficulty
+      ? DIFFICULTY_PRESETS[record.difficulty]
+      : null;
+    const mapSize = typeof MAP_SIZE_PRESETS !== 'undefined' && record.mapSize
+      ? MAP_SIZE_PRESETS[record.mapSize]
+      : null;
+    const parts = [];
+    if (difficulty) parts.push(difficulty.label);
+    if (mapSize) parts.push(mapSize.label + '地图');
+    return parts.join(' · ');
   }
 
   /** 时间戳 → MM-DD HH:mm；存储里混进坏数据时显示占位符而不是 NaN */
@@ -322,11 +347,16 @@ function setupLeaderboard(events, options) {
     // 重置（重开、改地图尺寸等）后，上一局的提示和待保存成绩都失效
     pendingResult = null;
     if (saveButton) saveButton.hidden = true;
+    startTime = 0;
+    pausedAt = 0;
+    pausedTotal = 0;
     hideHint();
   });
 
   events.on('start', () => {
     startTime = performance.now();
+    pausedAt = 0;
+    pausedTotal = 0;
     pausedByPanel = false;
     // 新的一局开始，收起可能还开着的面板
     panel.classList.add('is-hidden');
@@ -338,9 +368,27 @@ function setupLeaderboard(events, options) {
     releaseFocus();
   });
 
+  events.on('pause', () => {
+    // 记录暂停起点：玩家自己暂停、打开排行榜、浏览器切走都走这个事件
+    if (!pausedAt) pausedAt = performance.now();
+  });
+
+  events.on('resume', () => {
+    // 累加暂停时长，本局用时中扣除
+    if (!pausedAt) return;
+    pausedTotal += performance.now() - pausedAt;
+    pausedAt = 0;
+  });
+
   events.on('gameover', (state) => {
-    const duration = startTime > 0 ? Math.round((performance.now() - startTime) / 1000) : 0;
+    const now = performance.now();
+    const currentPause = pausedAt ? now - pausedAt : 0;
+    const duration = startTime > 0
+      ? Math.max(0, Math.round((now - startTime - pausedTotal - currentPause) / 1000))
+      : 0;
     startTime = 0;
+    pausedAt = 0;
+    pausedTotal = 0;
 
     if (!canEnter(state.score)) {
       // 分数不够进榜时也要给反馈，否则玩家会以为保存失败
@@ -351,10 +399,13 @@ function setupLeaderboard(events, options) {
     }
 
     hideHint();
+    const board = document.querySelector('.board');
     pendingResult = {
       score: state.score,
       length: state.snake.length,
       duration: duration,
+      difficulty: CONFIG.difficulty,
+      mapSize: board ? board.dataset.mapSize : 'medium',
     };
     // 不自动打开弹窗：先把“保存成绩”入口挂到结束遮罩上，玩家想看榜单再点顶部按钮
     showSaveEntry();

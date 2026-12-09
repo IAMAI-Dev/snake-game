@@ -11,7 +11,9 @@
  *   - 'resume'   游戏继续
  *   - 'eat'      蛇吃到食物（此时分数已经增加），payload 额外带有 foodType 字段：
  *                'normal'（普通食物）| 'bonus'（高分食物，金苹果）
- *   - 'gameover' 游戏结束，payload 额外带有 reason 字段：'wall' | 'self' | 'win'
+ *                'speed'（加速果实）| 'shrink'（缩短果实）
+ *   - 'gameover' 游戏结束，payload 额外带有 reason 字段：
+ *                'wall' | 'self' | 'win' | 'obstacle'
  */
 class EventBus {
   constructor() {
