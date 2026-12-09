@@ -64,13 +64,20 @@
   setupDifficulty(game, CONFIG);
 
   // ---------- 绑定输入 ----------
+  // 键盘、滑动、虚拟方向键共用同一个方向处理函数，
+  // 保证三种输入方式在“准备态直接开始”“禁止掉头”等规则上完全一致
+  function handleDirection(direction) {
+    // 准备状态下按方向键可直接开始游戏
+    if (game.status === GAME_STATUS.READY) {
+      game.start();
+    }
+    game.setDirection(direction);
+  }
+
   const keyboard = bindKeyboard({
     onDirection(direction) {
-      // 准备状态下按方向键可直接开始游戏
-      if (game.status === GAME_STATUS.READY) {
-        game.start();
-      }
-      game.setDirection(direction);
+      handleDirection(direction);
+      // 返回值决定是否开始长按加速计时：只有游戏进行中才计时
       return game.status === GAME_STATUS.RUNNING;
     },
     onConfirm() {
@@ -85,6 +92,16 @@
     },
   });
   events.on('gameover', keyboard.clearHeldKeys);
+
+  // 触控滑动：绑定在画布容器上，这样准备状态下隔着遮罩层滑动也能开始游戏
+  bindTouch(document.querySelector('.board'), {
+    onDirection: handleDirection,
+    threshold: CONFIG.swipeThreshold,
+  });
+
+  bindTouchPad(document.getElementById('touch-pad'), {
+    onDirection: handleDirection,
+  });
 
   ui.onStartClick(() => {
     if (game.status === GAME_STATUS.PAUSED) {
