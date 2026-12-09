@@ -93,6 +93,9 @@
         <button id="record-skip" class="button button--ghost button--small" type="button">跳过</button>
       </form>
 
+      <!-- 保存失败（存储不可用、配额不足等）时显示，避免界面看起来已经保存 -->
+      <p id="leaderboard-error" class="leaderboard-error" role="alert" hidden></p>
+
       <ol id="leaderboard-list" class="leaderboard-list"></ol>
       <p id="leaderboard-empty" class="overlay-message">还没有记录，先玩一局吧</p>
 

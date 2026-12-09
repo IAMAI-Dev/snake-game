@@ -708,6 +708,17 @@ body {
   outline-offset: 2px;
 }
 
+/* 保存失败提示：不要用“看起来已经保存”的绿色，明确告诉玩家写入没有成功 */
+.leaderboard-error {
+  width: 100%;
+  max-width: 340px;
+  margin: 0 0 4px;
+  color: var(--color-food);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .leaderboard-actions {
   display: flex;
   flex-wrap: wrap;

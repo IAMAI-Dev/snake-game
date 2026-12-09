@@ -43,6 +43,8 @@ function setupLeaderboard(events, options) {
   const startButton = document.getElementById('start-button');
   const saveButton = document.getElementById('leaderboard-save-button');
   const hintElement = document.getElementById('leaderboard-hint');
+  const errorElement = document.getElementById('leaderboard-error');
+  const mainElement = document.querySelector('main');
 
   // 任何一个元素缺失都直接返回，避免一个模块报错拖垮整个游戏
   if (!panel || !listElement || !formElement || !nameInput) {
@@ -79,7 +81,10 @@ function setupLeaderboard(events, options) {
     }
   }
 
-  /** 写入 localStorage；空榜单直接删除键，避免留下空数组 */
+  /**
+   * 写入 localStorage；空榜单直接删除键，避免留下空数组。
+   * 返回是否成功：失败时必须让界面提示用户，不能假装已经保存。
+   */
   function writeRecords(list) {
     try {
       if (list.length === 0) {
@@ -87,8 +92,10 @@ function setupLeaderboard(events, options) {
       } else {
         localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(list));
       }
+      return true;
     } catch (error) {
       console.warn('[排行榜] 写入本地记录失败：', error);
+      return false;
     }
   }
 
@@ -164,6 +171,20 @@ function setupLeaderboard(events, options) {
     hintElement.textContent = '';
   }
 
+  /** 在面板内显示保存失败原因，保留表单让玩家重试 */
+  function showError(message) {
+    if (!errorElement) return;
+    errorElement.textContent = message;
+    errorElement.hidden = false;
+  }
+
+  /** 收起保存失败提示 */
+  function hideError() {
+    if (!errorElement) return;
+    errorElement.hidden = true;
+    errorElement.textContent = '';
+  }
+
   /** 把“保存本局成绩”入口放回结束遮罩（有等待保存的成绩时才显示） */
   function showSaveEntry() {
     if (!saveButton || !pendingResult) return;
@@ -186,6 +207,33 @@ function setupLeaderboard(events, options) {
     }
   }
 
+  /** 面板是模态的：打开时让主页面不可聚焦 / 不可点击，关闭后恢复 */
+  function setPageInert(inert) {
+    if (mainElement) mainElement.inert = Boolean(inert);
+  }
+
+  /** 面板内当前可聚焦的元素，供 Tab 循环使用 */
+  function getFocusableElements() {
+    const selector = 'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
+    return Array.from(panel.querySelectorAll(selector)).filter((element) => {
+      if (element.disabled) return false;
+      if (element.closest('[hidden]')) return false;
+      return element.tabIndex !== -1;
+    });
+  }
+
+  /** 收起面板并清掉提交态；不处理待保存成绩与暂停恢复 */
+  function hidePanel() {
+    panel.classList.add('is-hidden');
+    panel.classList.remove('is-submit');
+    formElement.hidden = true;
+    currentMode = 'list';
+    if (startButton) startButton.disabled = false;
+    hideError();
+    setPageInert(false);
+    releaseFocus();
+  }
+
   /**
    * 打开面板
    * @param {'list' | 'submit'} mode submit 模式会显示昵称输入框
@@ -193,18 +241,20 @@ function setupLeaderboard(events, options) {
   function openPanel(mode) {
     currentMode = mode;
     pauseGame(); // 浏览榜单时不应该让蛇在背后继续跑
+    hideError();
     panel.classList.remove('is-hidden');
     if (mode === 'submit') {
       panel.classList.add('is-submit');
     } else {
       panel.classList.remove('is-submit');
     }
-    // 禁用底下的“开始 / 重新开始”按钮：否则 Shift+Tab 能把焦点移到面板背后，
-    // 回车会触发它并让游戏在面板打开时被恢复
+    // 禁用底下的“开始 / 重新开始”按钮；配合 inert 与 Tab 循环，
+    // 焦点不会跑到背景设置上，也就不会在填昵称时把游戏重置
     if (startButton) startButton.disabled = true;
     // 面板打开时先把入口收起来；浏览模式关闭后还会放回去，不算放弃成绩
     if (saveButton) saveButton.hidden = true;
     formElement.hidden = mode !== 'submit';
+    setPageInert(true);
 
     if (mode === 'submit' && pendingResult) {
       titleElement.textContent = '本局 ' + pendingResult.score + ' 分，进入 TOP ' + size;
@@ -227,18 +277,13 @@ function setupLeaderboard(events, options) {
    */
   function closePanel() {
     const discardPending = currentMode === 'submit';
-    panel.classList.add('is-hidden');
-    panel.classList.remove('is-submit');
-    if (startButton) startButton.disabled = false;
-    formElement.hidden = true;
-    currentMode = 'list';
+    hidePanel();
     if (discardPending) {
       pendingResult = null;
       if (saveButton) saveButton.hidden = true;
     } else {
       showSaveEntry();
     }
-    releaseFocus();
     resumeGame();
   }
 
@@ -283,10 +328,11 @@ function setupLeaderboard(events, options) {
     // 按字符（而不是 UTF-16 单元）截断，避免把 emoji 昵称切成半个乱码
     const name = Array.from((nameInput.value || '').trim()).slice(0, 10).join('') || '玩家';
 
-    // 先重新读取，避免另一个标签页在这期间写入的记录被整体覆盖
+    // 先重新读取，避免另一个标签页在这期间写入的记录被整体覆盖；
+    // 写入未成功时回退旧数组，表单和待保存成绩都保留，玩家可以重试
+    const previousRecords = records;
     records = readRecords();
-
-    records.push({
+    const nextRecords = records.concat({
       name: name,
       score: pendingResult.score,
       length: pendingResult.length,
@@ -295,9 +341,16 @@ function setupLeaderboard(events, options) {
       mapSize: pendingResult.mapSize,
       ts: Date.now(),
     });
-    records.sort(compareRecords);
-    records = records.slice(0, size);
-    writeRecords(records);
+    nextRecords.sort(compareRecords);
+    const trimmedRecords = nextRecords.slice(0, size);
+
+    if (!writeRecords(trimmedRecords)) {
+      records = previousRecords;
+      showError('保存失败：本次成绩未能写入本地存储，请检查浏览器存储空间或隐私设置后重试。');
+      return;
+    }
+    records = trimmedRecords;
+    hideError();
 
     pendingResult = null;
     formElement.hidden = true;
@@ -344,13 +397,16 @@ function setupLeaderboard(events, options) {
   // ---------- 事件与交互 ----------
 
   events.on('reset', () => {
-    // 重置（重开、改地图尺寸等）后，上一局的提示和待保存成绩都失效
+    // 重置（重开、改地图尺寸等）后，上一局的提示和待保存成绩都失效；
+    // 面板如果还开着，要一起收起，不能留下一个点保存没反应的提交表单
     pendingResult = null;
     if (saveButton) saveButton.hidden = true;
     startTime = 0;
     pausedAt = 0;
     pausedTotal = 0;
+    pausedByPanel = false;
     hideHint();
+    hidePanel();
   });
 
   events.on('start', () => {
@@ -358,14 +414,11 @@ function setupLeaderboard(events, options) {
     pausedAt = 0;
     pausedTotal = 0;
     pausedByPanel = false;
-    // 新的一局开始，收起可能还开着的面板
-    panel.classList.add('is-hidden');
-    if (startButton) startButton.disabled = false;
-    formElement.hidden = true;
+    // 新的一局开始，收起可能还开着的面板并解除背景 inert
+    hidePanel();
     pendingResult = null;
     if (saveButton) saveButton.hidden = true;
     hideHint(); // 新一局开始，上一局的“未进榜”提示不能留在遮罩上
-    releaseFocus();
   });
 
   events.on('pause', () => {
@@ -425,6 +478,7 @@ function setupLeaderboard(events, options) {
     // 点“跳过”才算主动放弃本局成绩
     pendingResult = null;
     currentMode = 'list';
+    hideError();
     formElement.hidden = true;
     panel.classList.remove('is-submit');
     if (saveButton) saveButton.hidden = true;
@@ -442,11 +496,47 @@ function setupLeaderboard(events, options) {
   clearButton.addEventListener('click', () => {
     if (records.length === 0) return;
     if (!window.confirm('确定清空全部本地记录吗？')) return;
+    // 清空也走同一套写入结果判断：失败时不能把界面先清空成“已清空”
+    if (!writeRecords([])) {
+      showError('清空失败：浏览器本地存储不可用，请检查浏览器设置后重试。');
+      return;
+    }
     records = [];
-    writeRecords(records);
+    hideError();
     render();
     updateListFade(); // 清空后列表不再溢出，去掉底部渐隐
     hideHint(); // 门槛已变化，旧的“第 10 名 x 分”不能继续显示
+  });
+
+  // 模态焦点循环：Tab / Shift+Tab 只在面板内移动，不能跑到背景下拉框
+  panel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const focusables = getFocusableElements();
+    if (focusables.length === 0) {
+      event.preventDefault();
+      panel.focus();
+      return;
+    }
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || active === panel) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  // inert 在旧浏览器里可能不生效：焦点被脚本移到面板外时拉回来
+  document.addEventListener('focusin', (event) => {
+    if (panel.classList.contains('is-hidden')) return;
+    if (panel.contains(event.target)) return;
+    panel.focus();
   });
 
   document.addEventListener('keydown', (event) => {
