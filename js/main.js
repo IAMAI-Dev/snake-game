@@ -11,8 +11,9 @@
   const events = new EventBus();
   const ui = new GameUI();
 
-  // 上一次推进游戏逻辑的时间戳（毫秒），供主循环计时使用
+  // 上一次推进游戏逻辑的时间戳与上一渲染帧时间戳（毫秒），供主循环计时使用
   let lastTickTime = 0;
+  let lastFrameTime = 0;
 
   // ---------- 订阅游戏事件 ----------
   // 注意：必须在创建 SnakeGame 之前订阅，因为游戏构造时就会触发一次 'reset'
@@ -41,32 +42,45 @@
   });
 
   events.on('gameover', (state) => {
-    const title = state.reason === 'win' ? '你赢了！' : '游戏结束';
+    const titleMap = {
+      win: '你赢了！',
+      obstacle: '撞到障碍物了',
+    };
+    const title = titleMap[state.reason] || '游戏结束';
     ui.showOverlay(title, `本局得分：${state.score}`, '重新开始');
   });
 
   // ---------- 创建核心模块 ----------
   const canvas = document.getElementById('game-canvas');
-  setupBestScore(events);
-  const game = new SnakeGame(CONFIG, events);
-  const renderer = new Renderer(canvas, CONFIG);
+  setupBestScore(events); // 必须在创建 SnakeGame 之前订阅，游戏构造时会触发一次 'reset'
+  const effects = createEffects(events, CONFIG);
+  const renderer = new Renderer(canvas, CONFIG, effects);
+  const showRewardSkins = setupSkinPicker(document.getElementById('skin-picker'), renderer, CONFIG.rewards);
+  const consumeWallProtection = setupRewards(events, renderer, showRewardSkins);
+  const game = new SnakeGame(CONFIG, events, { consumeWallProtection });
 
   // ---------- 设置：地图尺寸切换（小 / 中 / 大） ----------
   setupMapSize(game, renderer, CONFIG);
 
-  // 初始化多主题切换功能 (#IL11ME)
-  if (typeof setupTheme === 'function') {
-    setupTheme(renderer);
-  }
+  // ---------- 设置：游戏难度（低等 / 中等 / 高等） ----------
+  setupDifficulty(game, CONFIG);
+  setupTheme(renderer);
 
   // ---------- 绑定输入 ----------
+  // 键盘、滑动、虚拟方向键共用同一个方向处理函数，
+  // 保证三种输入方式在“准备态直接开始”“禁止掉头”等规则上完全一致
+  function handleDirection(direction) {
+    // 准备状态下按方向键可直接开始游戏
+    if (game.status === GAME_STATUS.READY) {
+      game.start();
+    }
+    game.setDirection(direction);
+  }
+
   const keyboard = bindKeyboard({
     onDirection(direction) {
-      // 准备状态下按方向键可直接开始游戏
-      if (game.status === GAME_STATUS.READY) {
-        game.start();
-      }
-      game.setDirection(direction);
+      handleDirection(direction);
+      // 返回值决定是否开始长按加速计时：只有游戏进行中才计时
       return game.status === GAME_STATUS.RUNNING;
     },
     onConfirm() {
@@ -82,6 +96,16 @@
   });
   events.on('gameover', keyboard.clearHeldKeys);
 
+  // 触控滑动：绑定在画布容器上，这样准备状态下隔着遮罩层滑动也能开始游戏
+  bindTouch(document.querySelector('.board'), {
+    onDirection: handleDirection,
+    threshold: CONFIG.swipeThreshold,
+  });
+
+  bindTouchPad(document.getElementById('touch-pad'), {
+    onDirection: handleDirection,
+  });
+
   ui.onStartClick(() => {
     if (game.status === GAME_STATUS.PAUSED) {
       game.resume();
@@ -91,16 +115,23 @@
   });
 
   // ---------- 主循环 ----------
-  // requestAnimationFrame 负责每帧绘制；每帧按当前按键状态选择移动间隔。
+  // requestAnimationFrame 负责每帧绘制；基础间隔来自本局状态，长按方向键时临时加速
   function loop(now) {
-    const tickInterval = keyboard.isBoosting(game.direction, now)
-      ? Math.min(CONFIG.tickInterval, CONFIG.boostTickInterval)
-      : CONFIG.tickInterval;
+    const deltaMs = lastFrameTime === 0 ? 16 : now - lastFrameTime;
+    lastFrameTime = now;
+
+    const baseTickInterval = game.getTickInterval();
+    const isBoosting = keyboard.isBoosting(game.direction, now);
+    const tickInterval = isBoosting
+      ? Math.min(baseTickInterval, CONFIG.boostTickInterval)
+      : baseTickInterval;
     if (now - lastTickTime >= tickInterval) {
       game.update();
       lastTickTime = now;
     }
-    renderer.draw(game.getState());
+    const state = game.getState();
+    effects.update(deltaMs, { state, isBoosting, now });
+    renderer.draw(state, now);
     requestAnimationFrame(loop);
   }
 
