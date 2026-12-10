@@ -87,6 +87,7 @@ chore: 合并 main 并解决冲突
 - **小步提交**：每完成一个可运行的小步骤就提交一次，不要攒成一个巨大的提交。
 - 一个提交只做一件事；描述说清楚“做了什么”。
 - 提交前用 `git status` / `git diff` 检查，不要提交无关文件。
+- 如果本机装有 Node.js，建议提交前执行 `node tests/run-tests.js` 跑一遍核心逻辑与规范自检。
 
 ```bash
 git add js/features/theme.js css/style.css index.html
