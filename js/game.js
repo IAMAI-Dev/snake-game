@@ -209,7 +209,9 @@ class SnakeGame {
       this.endGame('wall');
       return;
     }
-    this.moveTo(this.wrapCell(nextHead));
+    const wrapped = this.wrapCell(nextHead);
+    this.events.emit('wall-protected', { ...this.getState(), cell: wrapped });
+    this.moveTo(wrapped);
   }
 
   /** 移动到指定格子：统一结算障碍物、自身碰撞与各类食物 */
@@ -242,7 +244,7 @@ class SnakeGame {
         this.snake.pop();
       }
       this.applySpecialFood(special);
-      this.events.emit('eat', { ...this.getState(), foodType: special.type });
+      this.events.emit('eat', { ...this.getState(), foodType: special.type, foodScore: special.score });
       return;
     }
 
@@ -276,7 +278,7 @@ class SnakeGame {
       this.trySpawnSpecialFood();
     }
 
-    this.events.emit('eat', { ...this.getState(), foodType: foodEaten.type });
+    this.events.emit('eat', { ...this.getState(), foodType: foodEaten.type, foodScore: foodEaten.score });
 
     // 地图已被蛇占满，无处放置食物，视为胜利
     if (this.food === null) {
