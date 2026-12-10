@@ -41,6 +41,16 @@ npx serve .
 
 然后访问 <http://localhost:8000>。VS Code 用户也可以使用 Live Server 插件。
 
+## 运行自动化测试
+
+项目内置了一套零外部依赖的核心逻辑测试与规范检查脚本（仅需 Node.js，无需 `npm install`）：
+
+```bash
+node tests/run-tests.js
+```
+
+测试通过时退出码为 `0`，建议每次提交 PR 前运行一次自检。
+
 ## 操作说明
 
 | 按键 | 作用 |
@@ -89,6 +99,9 @@ snake-game/
 │   └── main.js         # 程序入口：组装模块、订阅事件、主循环
 ├── docs/
 │   └── ISSUES.md       # 候选功能清单（供成员认领）
+├── tests/
+│   └── run-tests.js    # 零依赖核心逻辑自动化测试与规范检查
+├── .github/workflows/  # CI 自动测试工作流配置
 ├── .gitee/             # Gitee 的 Issue / PR 模板
 ├── AGENTS.md           # 给 AI 编程助手看的项目说明
 ├── CONTRIBUTING.md     # 协作流程与提交规范
