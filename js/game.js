@@ -209,10 +209,17 @@ class SnakeGame {
       this.endGame('wall');
       return;
     }
-    this.moveTo(this.wrapCell(nextHead));
+    const wrapped = this.wrapCell(nextHead);
+    // 只有穿墙落点未立即碰撞结束时，才触发护盾穿墙视觉反馈
+    if (this.moveTo(wrapped)) {
+      this.events.emit('wall-protected', { ...this.getState(), cell: wrapped });
+    }
   }
 
-  /** 移动到指定格子：统一结算障碍物、自身碰撞与各类食物 */
+  /**
+   * 移动到指定格子：统一结算障碍物、自身碰撞与各类食物
+   * @returns {boolean} 是否成功落脚（撞障碍物或自身导致失败时返回 false）
+   */
   moveTo(nextHead) {
     // 5. 判断这一步会吃到哪个食物（穿墙后按最终落点判断）
     const eatenNormal = this.food !== null && isSameCell(nextHead, this.food);
@@ -224,11 +231,11 @@ class SnakeGame {
     // 6. 障碍物 / 自身碰撞
     if (this.hitsObstacle(nextHead)) {
       this.endGame('obstacle');
-      return;
+      return false;
     }
     if (this.hitsSelf(nextHead, willGrow)) {
       this.endGame('self');
-      return;
+      return false;
     }
 
     // 7. 移动：先加头；普通 / 金苹果会增长，特殊果实不会
@@ -242,8 +249,8 @@ class SnakeGame {
         this.snake.pop();
       }
       this.applySpecialFood(special);
-      this.events.emit('eat', { ...this.getState(), foodType: special.type });
-      return;
+      this.events.emit('eat', { ...this.getState(), foodType: special.type, foodScore: special.score });
+      return true;
     }
 
     let foodEaten = null;
@@ -259,7 +266,7 @@ class SnakeGame {
 
     if (foodEaten === null) {
       this.snake.pop();
-      return;
+      return true;
     }
 
     // 8. 结算：普通 / 金苹果都只让蛇增长 1 节，区别只在分值
@@ -276,18 +283,19 @@ class SnakeGame {
       this.trySpawnSpecialFood();
     }
 
-    this.events.emit('eat', { ...this.getState(), foodType: foodEaten.type });
+    this.events.emit('eat', { ...this.getState(), foodType: foodEaten.type, foodScore: foodEaten.score });
 
     // 地图已被蛇占满，无处放置食物，视为胜利
     if (this.food === null) {
       this.endGame('win');
-      return;
+      return true;
     }
 
     // 9. 吃够数量的普通食物后，尝试放出一个金苹果
     if (eatenNormal && this.eatenFoodCount % this.config.bonusFoodEvery === 0) {
       this.trySpawnBonusFood();
     }
+    return true;
   }
 
   /**

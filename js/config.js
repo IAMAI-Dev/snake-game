@@ -143,4 +143,37 @@ const CONFIG = {
 
   // 钻石苹果消耗提示的显示时长（单位：毫秒）
   wallProtectionNoticeDuration: 4500,
+
+  // ---------- 视觉反馈与动效 ----------
+  effects: {
+    // 食物呼吸周期（毫秒）与金苹果临近消失时的闪烁阈值（步数）
+    foodPulsePeriodMs: 1400,
+    bonusPulsePeriodMs: 950,
+    bonusUrgentTicks: 5,
+    specialPulsePeriodMs: 1100,
+
+    // 蛇头周期性吐信参数（毫秒）
+    tongueCycleMs: 2400,
+    tongueDurationMs: 320,
+    tongueNearDistance: 3,
+
+    // 吃食粒子与冲击波参数
+    normalParticleCount: 10,
+    bonusParticleCount: 18,
+    specialParticleCount: 14,
+    crashParticleCount: 16,
+    winConfettiCount: 36,
+    shieldParticleCount: 14,
+    boostTrailIntervalMs: 55,
+
+    // 飘字持续时长（毫秒）与上浮像素
+    floatTextDurationMs: 760,
+    floatTextRisePx: 30,
+
+    // 碰撞震动时长（毫秒）与最大偏移幅度（像素）
+    crashShakeDurationMs: 260,
+    crashShakeAmplitudePx: 5,
+    shieldShakeDurationMs: 170,
+    shieldShakeAmplitudePx: 2.5,
+  },
 };
