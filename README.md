@@ -1,5 +1,7 @@
 # Snake · 网页版贪吃蛇
 
+[在线试玩](https://iamai-dev.github.io/snake-game/) · [镜像 CI](https://github.com/IAMAI-Dev/snake-game/actions/workflows/ci.yml) · [Pages 部署记录](https://github.com/IAMAI-Dev/snake-game/actions/workflows/deploy-pages.yml) · [镜像与部署说明](docs/DEPLOY.md)
+
 一个使用 **原生 HTML + CSS + JavaScript** 编写的极简贪吃蛇小游戏。
 
 本项目是《开源软件设计与开发》课程小组作业的**初始基底**，目标是让小组成员通过 Issue、分支、Commit、Pull Request、Code Review 完成开源协作，逐步给游戏增加功能。
@@ -98,10 +100,11 @@ snake-game/
 │   │   └── effects.js  # 视觉反馈与动效：粒子、冲击波、飘字与震动
 │   └── main.js         # 程序入口：组装模块、订阅事件、主循环
 ├── docs/
+│   ├── DEPLOY.md       # GitHub 镜像同步与 Pages 部署
 │   └── ISSUES.md       # 候选功能清单（供成员认领）
 ├── tests/
 │   └── run-tests.js    # 零依赖核心逻辑自动化测试与规范检查
-├── .github/workflows/  # CI 自动测试工作流配置
+├── .github/workflows/  # CI 与 GitHub Pages 工作流
 ├── .gitee/             # Gitee 的 Issue / PR 模板
 ├── AGENTS.md           # 给 AI 编程助手看的项目说明
 ├── CONTRIBUTING.md     # 协作流程与提交规范
