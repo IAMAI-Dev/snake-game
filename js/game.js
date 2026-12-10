@@ -54,10 +54,13 @@ class SnakeGame {
   /**
    * @param {object} config 配置对象（见 config.js）
    * @param {EventBus} events 事件总线（见 events.js）
+   * @param {object} [options] 可选的规则扩展
+   * @param {(signal: AbortSignal) => boolean | Promise<boolean>} [options.consumeWallProtection] 成功消耗一次撞墙保护时返回 true
    */
-  constructor(config, events) {
+  constructor(config, events, { consumeWallProtection } = {}) {
     this.config = config;
     this.events = events;
+    this.consumeWallProtection = consumeWallProtection;
     this.reset();
   }
 
@@ -79,6 +82,8 @@ class SnakeGame {
     this.directionQueue = [];
     this.score = 0;
     this.status = GAME_STATUS.READY;
+    this.wallProtectionCheck?.abort();
+    this.wallProtectionCheck = null;
     // 本局实际移动间隔；速度果实会在此基础上加快，重开一局自动恢复
     this.tickInterval = this.config.tickInterval;
 
@@ -153,7 +158,7 @@ class SnakeGame {
 
   /** 推进一步：由主循环按本局实际移动间隔定时调用 */
   update() {
-    if (this.status !== GAME_STATUS.RUNNING) return;
+    if (this.status !== GAME_STATUS.RUNNING || this.wallProtectionCheck) return;
 
     // 1. 高分食物按“步”倒计时：先扣一步，剩余步数归零就从场上消失
     this.countDownBonusFood();
@@ -164,17 +169,51 @@ class SnakeGame {
     }
 
     // 3. 计算蛇头下一步的原始位置
-    let nextHead = this.getNextHead();
+    const nextHead = this.getNextHead();
 
-    // 4. 撞墙：低等难度穿墙到对面，其他难度直接结束
+    // 4. 撞墙：低等难度直接穿到对面（不消耗道具）；
+    //    其他难度先尝试消耗钻石苹果，都没有才结束游戏
     if (this.isOutOfBounds(nextHead)) {
-      if (!this.config.wrapWalls) {
+      if (this.config.wrapWalls) {
+        this.moveTo(this.wrapCell(nextHead));
+        return;
+      }
+      if (!this.consumeWallProtection) {
         this.endGame('wall');
         return;
       }
-      nextHead = this.wrapCell(nextHead);
+      // 钻石苹果要等存档确认扣除后才穿墙，所以走异步分支
+      return this.resolveWallCollision(nextHead);
     }
+    this.moveTo(nextHead);
+  }
 
+  /**
+   * 撞墙保护：先确认扣除钻石苹果库存，再按配对侧落点继续这一步。
+   * 等待存档期间跳过额外的游戏步，避免同一帧内重复结算。
+   */
+  async resolveWallCollision(nextHead) {
+    const check = new AbortController();
+    this.wallProtectionCheck = check;
+
+    let protectedByReward = false;
+    try {
+      protectedByReward = await this.consumeWallProtection(check.signal);
+    } catch {
+      // 存档操作失败时按普通撞墙结算。
+    }
+    if (this.wallProtectionCheck !== check) return;
+    this.wallProtectionCheck = null;
+
+    if (!protectedByReward) {
+      this.endGame('wall');
+      return;
+    }
+    this.moveTo(this.wrapCell(nextHead));
+  }
+
+  /** 移动到指定格子：统一结算障碍物、自身碰撞与各类食物 */
+  moveTo(nextHead) {
     // 5. 判断这一步会吃到哪个食物（穿墙后按最终落点判断）
     const eatenNormal = this.food !== null && isSameCell(nextHead, this.food);
     const eatenBonus = this.bonusFood !== null && isSameCell(nextHead, this.bonusFood);

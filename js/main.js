@@ -51,9 +51,11 @@
 
   // ---------- 创建核心模块 ----------
   const canvas = document.getElementById('game-canvas');
-  setupBestScore(events);
-  const game = new SnakeGame(CONFIG, events);
+  setupBestScore(events); // 必须在创建 SnakeGame 之前订阅，游戏构造时会触发一次 'reset'
   const renderer = new Renderer(canvas, CONFIG);
+  const showRewardSkins = setupSkinPicker(document.getElementById('skin-picker'), renderer, CONFIG.rewards);
+  const consumeWallProtection = setupRewards(events, renderer, showRewardSkins);
+  const game = new SnakeGame(CONFIG, events, { consumeWallProtection });
 
   // ---------- 设置：地图尺寸切换（小 / 中 / 大） ----------
   setupMapSize(game, renderer, CONFIG);

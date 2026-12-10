@@ -13,7 +13,7 @@ class Renderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.config = config;
-    this.colors = {};
+    this.skin = 'classic';
 
     this.resize();
     this.loadTheme();
@@ -46,14 +46,46 @@ class Renderer {
     this.colors = {
       board: read('--color-board'),
       grid: read('--color-grid'),
-      snake: read('--color-snake'),
-      snakeHead: read('--color-snake-head'),
       food: read('--color-food'),
       bonusFood: read('--color-bonus-food'),
       obstacle: read('--color-obstacle'),
       speedFood: read('--color-speed-food'),
       shrinkFood: read('--color-shrink-food'),
       specialMark: read('--color-special-mark'),
+    };
+
+    this.skinColors = {
+      classic: { body: read('--color-snake'), head: read('--color-snake-head') },
+      neon: {
+        body: read('--color-neon-body'),
+        head: read('--color-neon-head'),
+        detail: read('--color-neon-detail'),
+        eye: read('--color-neon-eye'),
+      },
+      bamboo: {
+        body: read('--color-bamboo-body'),
+        head: read('--color-bamboo-head'),
+        detail: read('--color-bamboo-detail'),
+        eye: read('--color-bamboo-eye'),
+      },
+      pixel: {
+        body: read('--color-pixel-body'),
+        head: read('--color-pixel-head'),
+        detail: read('--color-pixel-detail'),
+        eye: read('--color-pixel-eye'),
+      },
+      amber: {
+        body: read('--color-amber-body'),
+        head: read('--color-amber-head'),
+        detail: read('--color-amber-detail'),
+        eye: read('--color-amber-eye'),
+      },
+      ice: {
+        body: read('--color-ice-body'),
+        head: read('--color-ice-head'),
+        detail: read('--color-ice-detail'),
+        eye: read('--color-ice-eye'),
+      },
     };
   }
 
@@ -71,13 +103,38 @@ class Renderer {
     if (state.specialFood) {
       this.drawSpecialFood(state.specialFood);
     }
-    this.drawSnake(state.snake);
+    this.drawSnake(this.ctx, state.snake, state.direction, this.config.cellSize, this.skin);
+  }
+
+  /** 用同一绘制逻辑画出预览，确保小样和游戏中的皮肤一致。 */
+  drawSkinPreview(canvas, skin) {
+    const cellSize = this.config.skinPreviewCellSize;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = 4 * cellSize * ratio;
+    canvas.height = 2 * cellSize * ratio;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const sample = [{ x: 3, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+    this.drawSnake(ctx, sample, 'right', cellSize, skin);
   }
 
   /** 绘制障碍物：用与蛇身不同的深色圆角方块表示 */
   drawObstacles(obstacles) {
     if (!obstacles || obstacles.length === 0) return;
     obstacles.forEach((obstacle) => this.drawCell(obstacle, this.colors.obstacle));
+  }
+
+  /** 在指定格子内绘制一个带内边距的圆角方块（障碍物等静态元素使用） */
+  drawCell(cell, color) {
+    const { ctx } = this;
+    const { cellSize } = this.config;
+    const padding = 1.5;
+    const x = cell.x * cellSize + padding;
+    const y = cell.y * cellSize + padding;
+    const size = cellSize - padding * 2;
+
+    ctx.fillStyle = color;
+    this.fillRoundRect(ctx, x, y, size, size, cellSize * 0.25);
   }
 
   /** 绘制背景与网格线 */
@@ -193,34 +250,74 @@ class Renderer {
       // 减号图案
       const width = cellSize * 0.32;
       const height = cellSize * 0.09;
-      this.fillRoundRect(centerX - width / 2, centerY - height / 2, width, height, height / 2);
+      this.fillRoundRect(ctx, centerX - width / 2, centerY - height / 2, width, height, height / 2);
     }
   }
 
-  /** 绘制蛇（圆角方块，蛇头颜色更深） */
-  drawSnake(snake) {
+  /** 在游戏或预览画布上绘制同一套蛇身造型。 */
+  drawSnake(ctx, snake, direction, cellSize, skin) {
+    const colors = this.skinColors[skin];
+    const size = cellSize * 0.875;
+    const padding = (cellSize - size) / 2;
+
     // 倒序绘制，保证蛇头画在最上层
     for (let i = snake.length - 1; i >= 0; i--) {
-      const color = i === 0 ? this.colors.snakeHead : this.colors.snake;
-      this.drawCell(snake[i], color);
+      const { x, y } = snake[i];
+      this.drawSkinCell(ctx, x * cellSize + padding, y * cellSize + padding, size, skin, colors, i);
+    }
+
+    if (colors.eye && snake.length > 0) {
+      const head = snake[0];
+      this.drawEyes(ctx, (head.x + 0.5) * cellSize, (head.y + 0.5) * cellSize, size, direction, colors.eye, skin);
     }
   }
 
-  /** 在指定格子内绘制一个带内边距的圆角方块 */
-  drawCell(cell, color) {
-    const { cellSize } = this.config;
-    const padding = 1.5;
-    const x = cell.x * cellSize + padding;
-    const y = cell.y * cellSize + padding;
-    const size = cellSize - padding * 2;
+  drawSkinCell(ctx, x, y, size, skin, colors, index) {
+    ctx.fillStyle = index === 0 ? colors.head : colors.body;
+    if (skin === 'pixel') {
+      if (index % 2 === 0 && index > 0) ctx.fillStyle = colors.detail;
+      ctx.fillRect(x, y, size, size);
+      return;
+    }
 
-    this.ctx.fillStyle = color;
-    this.fillRoundRect(x, y, size, size, cellSize * 0.25);
+    this.fillRoundRect(ctx, x, y, size, size, size * 2 / 7);
+
+    if (skin === 'neon' || skin === 'ice') {
+      // 用内外两层配色保留清晰的轮廓，小尺寸预览中也能辨认。
+      const inset = size * 0.1;
+      ctx.fillStyle = colors.detail;
+      this.fillRoundRect(ctx, x + inset, y + inset, size - 2 * inset, size - 2 * inset, size * 0.19);
+    }
+
+    if ((skin === 'bamboo' || skin === 'amber') && index > 0) {
+      ctx.fillStyle = colors.detail;
+      ctx.fillRect(x, y + size * 0.42, size, size * 0.16);
+    }
+  }
+
+  drawEyes(ctx, centerX, centerY, size, direction, color, skin) {
+    const step = DIRECTIONS[direction];
+    const forward = size * 0.18;
+    const spread = size * 0.21;
+    const radius = size * 0.105;
+    ctx.fillStyle = color;
+
+    // 根据前进方向旋转两只眼睛的位置，转弯后也能看出朝向。
+    for (const side of [-1, 1]) {
+      const x = centerX + step.x * forward - step.y * spread * side;
+      const y = centerY + step.y * forward + step.x * spread * side;
+      if (skin === 'pixel') {
+        ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      } else {
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
 
   /** 绘制填充圆角矩形（兼容不支持 ctx.roundRect 的旧浏览器） */
-  fillRoundRect(x, y, width, height, radius) {
-    const { ctx } = this;
+  fillRoundRect(ctx, x, y, width, height, radius) {
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') {
       ctx.roundRect(x, y, width, height, radius);
