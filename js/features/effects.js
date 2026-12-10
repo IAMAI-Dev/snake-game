@@ -114,19 +114,43 @@ function createEffects(events, config) {
     }
   }
 
-  /** 添加一条带边缘防裁切保护的飘字提示 */
+  /** 添加一条带四边防裁切保护的飘字提示 */
   function spawnFloatingText(x, y, text, { colorKey, large = false }) {
     const { gridCols, gridRows, cellSize } = config;
     const boardWidth = gridCols * cellSize;
     const boardHeight = gridRows * cellSize;
-    const marginX = Math.max(30, cellSize * 1.4);
-    const marginTop = Math.max(24, cellSize * 1.1);
+    const fontSize = Math.round(cellSize * (large ? 0.78 : 0.62));
+    // 预留最大弹跳缩放（1.14x）与描边宽度，确保上浮终点绝对不被顶边或底边裁切
+    const halfHeight = Math.ceil(fontSize * 0.65 * 1.14) + 3;
+    const minFinalY = halfHeight + 3;
+    const maxY = boardHeight - halfHeight - 3;
+    const maxRise = reducedMotion ? 8 : config.effects.floatTextRisePx;
+    // 靠近顶边时适当收紧最小上浮距离，既紧贴吃食位置又保留清晰的上浮感
+    const minTopRise = Math.min(maxRise, Math.round(cellSize * 0.75));
+    const minStartY = minFinalY + minTopRise;
+    // 按文案字符估算水平安全边距，避免长中文提示在左右边界被裁切
+    const marginX = Math.max(30, Math.ceil(text.length * fontSize * 0.45) + 8);
     const clampedX = Math.min(Math.max(x, marginX), boardWidth - marginX);
-    const clampedY = Math.min(Math.max(y - cellSize * 0.2, marginTop), boardHeight - cellSize * 0.5);
+    let startY = Math.min(Math.max(y - cellSize * 0.2, minStartY), maxY);
+
+    // 同一落点短时间内连续产生两条飘字（如穿墙同时吃到食物）时，自动错开垂直位置
+    const hasOverlap = floatingTexts.some((item) => (
+      item.elapsed < 180
+      && Math.abs(item.x - clampedX) < fontSize * 2.4
+      && Math.abs(item.y - startY) < fontSize * 1.1
+    ));
+    if (hasOverlap) {
+      startY = Math.min(startY + Math.round(fontSize * 1.15), maxY);
+    }
+
+    const riseDistance = Math.min(maxRise, Math.max(0, startY - minFinalY));
 
     floatingTexts.push({
       x: clampedX,
-      y: clampedY,
+      y: startY,
+      minFinalY,
+      riseDistance,
+      fontSize,
       text,
       colorKey,
       large,
@@ -519,9 +543,8 @@ function createEffects(events, config) {
     // 3. 得分与效果飘字
     for (const item of floatingTexts) {
       const t = item.elapsed / item.duration;
-      const riseDistance = reducedMotion ? 8 : config.effects.floatTextRisePx;
       const easedRise = 1 - Math.pow(1 - t, 2.2);
-      const y = item.y - riseDistance * easedRise;
+      const y = Math.max(item.minFinalY, item.y - item.riseDistance * easedRise);
 
       // 前 22% 弹性放大弹出，后 35% 柔和淡出
       let scale = 1;
@@ -530,7 +553,7 @@ function createEffects(events, config) {
         scale = 0.72 + Math.sin(popT * Math.PI * 0.75) * 0.42;
       }
       const alpha = t > 0.62 ? Math.max(0, 1 - (t - 0.62) / 0.38) : 1;
-      const fontSize = Math.round(config.cellSize * (item.large ? 0.78 : 0.62));
+      const fontSize = item.fontSize;
 
       ctx.save();
       ctx.globalAlpha = alpha;
