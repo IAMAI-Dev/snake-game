@@ -54,6 +54,16 @@
   --color-diamond-shadow: #2d85b1;
   --color-diamond-ink: #194e69;
 
+  /* 视觉反馈与动效配色（画布粒子、蛇眼、吐信与飘字描边） */
+  --color-snake-eye: #ffffff;
+  --color-snake-pupil: #1f2328;
+  --color-snake-tongue: #ef5a5a;
+  --color-food-leaf: #2f9e72;
+  --color-effect-spark: #ffe26f;
+  --color-effect-crash: #ef4444;
+  --color-effect-boost: #3fb68b;
+  --color-float-stroke: rgba(255, 255, 255, 0.92);
+
   --radius-lg: 16px;
   --radius-md: 10px;
   --shadow: 0 10px 30px rgba(31, 35, 40, 0.08);
@@ -888,5 +898,35 @@ body {
 @media (hover: none) and (pointer: coarse), (max-width: 600px) {
   .touch-pad {
     display: grid;
+  }
+}
+
+/* ==========================================================================
+   视觉反馈微动效（得分弹跳与减弱动效适配）
+   ========================================================================== */
+.scoreboard-value.is-popping {
+  animation: score-pop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scoreboard-value.is-bonus-pop {
+  animation: score-bonus-pop 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes score-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.24); }
+  100% { transform: scale(1); }
+}
+
+@keyframes score-bonus-pop {
+  0% { transform: scale(1); color: var(--color-accent); }
+  40% { transform: scale(1.36); color: var(--color-bonus-food); }
+  100% { transform: scale(1); color: var(--color-accent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scoreboard-value.is-popping,
+  .scoreboard-value.is-bonus-pop {
+    animation: none;
   }
 }
