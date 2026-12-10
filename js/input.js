@@ -42,6 +42,10 @@ function bindKeyboard({ onDirection, onConfirm, onPause }) {
       return;
     }
 
+    // 下拉框保留原生方向键和确认键，WASD 仍交给游戏。
+    if (event.target instanceof HTMLSelectElement &&
+      (event.code.startsWith('Arrow') || CONFIRM_KEYS.includes(event.code))) return;
+
     const direction = KEY_DIRECTION_MAP[event.code];
     if (direction) {
       event.preventDefault(); // 阻止方向键滚动页面
@@ -53,6 +57,8 @@ function bindKeyboard({ onDirection, onConfirm, onPause }) {
     }
 
     if (CONFIRM_KEYS.includes(event.code)) {
+      // 设置区的按钮和折叠面板使用自己的原生键盘操作。
+      if (event.target.closest?.('#settings')) return;
       event.preventDefault(); // 阻止空格滚动页面 / 重复触发按钮点击
       onConfirm();
       return;

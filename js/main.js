@@ -11,8 +11,9 @@
   const events = new EventBus();
   const ui = new GameUI();
 
-  // 上一次推进游戏逻辑的时间戳（毫秒），供主循环计时使用
+  // 上一次推进游戏逻辑的时间戳与上一渲染帧时间戳（毫秒），供主循环计时使用
   let lastTickTime = 0;
+  let lastFrameTime = 0;
 
   // ---------- 订阅游戏事件 ----------
   // 注意：必须在创建 SnakeGame 之前订阅，因为游戏构造时就会触发一次 'reset'
@@ -51,9 +52,12 @@
 
   // ---------- 创建核心模块 ----------
   const canvas = document.getElementById('game-canvas');
-  setupBestScore(events);
-  const game = new SnakeGame(CONFIG, events);
-  const renderer = new Renderer(canvas, CONFIG);
+  setupBestScore(events); // 必须在创建 SnakeGame 之前订阅，游戏构造时会触发一次 'reset'
+  const effects = createEffects(events, CONFIG);
+  const renderer = new Renderer(canvas, CONFIG, effects);
+  const showRewardSkins = setupSkinPicker(document.getElementById('skin-picker'), renderer, CONFIG.rewards);
+  const consumeWallProtection = setupRewards(events, renderer, showRewardSkins);
+  const game = new SnakeGame(CONFIG, events, { consumeWallProtection });
 
   // ---------- 新增功能模块 ----------
   // 在 game 创建后接入：getGame 可以直接取得实例，面板暂停 / 恢复时无需延迟读取
@@ -116,15 +120,21 @@
   // ---------- 主循环 ----------
   // requestAnimationFrame 负责每帧绘制；基础间隔来自本局状态，长按方向键时临时加速
   function loop(now) {
+    const deltaMs = lastFrameTime === 0 ? 16 : now - lastFrameTime;
+    lastFrameTime = now;
+
     const baseTickInterval = game.getTickInterval();
-    const tickInterval = keyboard.isBoosting(game.direction, now)
+    const isBoosting = keyboard.isBoosting(game.direction, now);
+    const tickInterval = isBoosting
       ? Math.min(baseTickInterval, CONFIG.boostTickInterval)
       : baseTickInterval;
     if (now - lastTickTime >= tickInterval) {
       game.update();
       lastTickTime = now;
     }
-    renderer.draw(game.getState());
+    const state = game.getState();
+    effects.update(deltaMs, { state, isBoosting, now });
+    renderer.draw(state, now);
     requestAnimationFrame(loop);
   }
 
