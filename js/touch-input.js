@@ -27,7 +27,7 @@ function bindTouch(element, { onDirection, threshold }) {
   let startX = 0;
   let startY = 0;
   let tracking = false;
-  // 新增：用于记录滑动长按加速的状态
+  // 用于记录滑动长按加速的状态
   let heldSwipe = null;
   const clearHeld = () => { heldSwipe = null; };
 
@@ -66,7 +66,7 @@ function bindTouch(element, { onDirection, threshold }) {
 
     const isRunning = onDirection(direction);
 
-    // 新增：如果游戏正在进行，记录滑动方向和时间戳用于长按加速判定
+    // 如果游戏正在进行，记录滑动方向和时间戳用于长按加速判定
     const now = performance.now();
     if (isRunning && (!heldSwipe || heldSwipe.direction !== direction)) {
       heldSwipe = { direction, pressedAt: now };
@@ -84,13 +84,14 @@ function bindTouch(element, { onDirection, threshold }) {
   };
   element.addEventListener('touchend', stopTracking);
   element.addEventListener('touchcancel', stopTracking);
-  // 新增：切后台或失焦时清理状态
+  
+  // 切后台或失焦时清理状态
   window.addEventListener('blur', clearHeld);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clearHeld();
   });
 
-  // 新增：对外暴露加速查询接口
+  // 对外暴露加速查询接口
   return {
     clearHeld,
     isBoosting(direction, now) {
@@ -112,7 +113,7 @@ function bindTouch(element, { onDirection, threshold }) {
 function bindTouchPad(pad, { onDirection }) {
   if (!pad) return { clearHeld: () => {}, isBoosting: () => false };
 
-  // 新增：用于记录虚拟按键长按状态
+  // 用于记录虚拟按键长按状态
   const heldPointers = new Map();
   const clearHeld = () => heldPointers.clear();
 
@@ -121,16 +122,21 @@ function bindTouchPad(pad, { onDirection }) {
       // 阻止默认行为：避免长按弹出系统菜单、避免按钮获得焦点后被空格键误触发
       event.preventDefault();
       
-      // ★ 修复审核员发现的 Bug：强制让按钮捕获指针
-      // 防止鼠标按住按钮拖拽移出后再松开，导致 pointerup 无法触发而卡在加速态
-      if (event.pointerId !== undefined) {
-        button.setPointerCapture(event.pointerId);
-      }
-
       const direction = button.dataset.direction;
+      // 必须在捕获指针和记录状态之前，先处理方向转向逻辑
       const isRunning = onDirection(direction);
 
-      // 新增：记录按下时间和方向
+      // 强制让按钮捕获指针，防止鼠标按住按钮拖拽移出后再松开，导致 pointerup 无法触发而卡在加速态
+      // 注意：旧版 Safari 或指针失效时可能会抛异常，加入 try-catch 确保不影响基础转向
+      if (button.setPointerCapture && event.pointerId !== undefined) {
+        try {
+          button.setPointerCapture(event.pointerId);
+        } catch (e) {
+          // 忽略捕获异常，不影响游戏正常运行
+        }
+      }
+
+      // 记录按下时间和方向用于长按加速判定
       if (isRunning) {
         heldPointers.set(event.pointerId, {
           direction: direction,
@@ -139,7 +145,7 @@ function bindTouchPad(pad, { onDirection }) {
       }
     });
 
-    // 新增：手指抬起、取消、或丢失捕获时清理状态
+    // 手指抬起、取消、或丢失捕获时清理状态
     const handleRelease = (event) => {
       heldPointers.delete(event.pointerId);
     };
@@ -148,13 +154,13 @@ function bindTouchPad(pad, { onDirection }) {
     button.addEventListener('lostpointercapture', handleRelease);
   });
 
-  // 新增：切后台或失焦时清理状态
+  // 切后台或失焦时清理状态
   window.addEventListener('blur', clearHeld);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clearHeld();
   });
 
-  // 新增：对外暴露加速查询接口
+  // 对外暴露加速查询接口
   return {
     clearHeld,
     isBoosting(direction, now) {

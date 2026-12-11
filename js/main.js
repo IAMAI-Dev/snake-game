@@ -64,7 +64,8 @@
 
   // ---------- 设置：游戏难度（低等 / 中等 / 高等） ----------
   setupDifficulty(game, CONFIG);
-  setupTheme(renderer); // <-- 这是主干最新加的，千万别删
+    // 主题选择在运行时读取 CSS 变量，必须在渲染器创建之后初始化
+  setupTheme(renderer);
 
   // ---------- 绑定输入 ----------
   // 键盘、滑动、虚拟方向键共用同一个方向处理函数，
@@ -105,6 +106,7 @@
     onDirection: handleDirection,
   });
 
+   // 清理各种状态（游戏结束、暂停、重置时），同时清空键盘、触控滑动、虚拟方向键三路的按住状态
   const clearAllHeld = () => {
     keyboard.clearHeldKeys();
     touchSwipe.clearHeld();
