@@ -1,14 +1,38 @@
 /**
  * 触控输入
+ *
+ * 把手指操作转换成“方向”动作，交给 main.js 中与键盘相同的回调处理，
+ * 因此“准备态直接开始”“禁止掉头”等规则对触控与键盘完全一致。
+ *
+ * 提供两种操作方式：
+ *   1. 在游戏区域滑动（bindTouch）
+ *   2. 屏幕虚拟方向键（bindTouchPad）
+ *
+ * 不直接修改游戏数据，方向判定只依赖坐标差。
+ */
+
+/**
+ * 绑定滑动手势
+ *
+ * 用 touchstart 记录起点、touchmove 中一旦位移超过阈值就立即触发方向，
+ * 并把起点重置到当前位置。这样手指不必抬起就能连续转向（例如划一个 L 形），
+ * 比等到 touchend 才判定更跟手。
+ *
+ * @param {HTMLElement} element 监听滑动的区域（游戏画布容器）
+ * @param {object} handlers
+ * @param {(direction: string) => boolean} handlers.onDirection 识别出方向时调用，返回是否正在游戏中
+ * @param {number} handlers.threshold 触发转向所需的最小滑动距离（像素）
  */
 function bindTouch(element, { onDirection, threshold }) {
   let startX = 0;
   let startY = 0;
   let tracking = false;
+  // 新增：用于记录滑动长按加速的状态
   let heldSwipe = null;
   const clearHeld = () => { heldSwipe = null; };
 
   element.addEventListener('touchstart', (event) => {
+    // 多指操作（如双指缩放）不参与方向判定，避免误触
     if (event.touches.length !== 1) {
       tracking = false;
       clearHeld();
@@ -21,6 +45,7 @@ function bindTouch(element, { onDirection, threshold }) {
   }, { passive: true });
 
   element.addEventListener('touchmove', (event) => {
+    // 阻止页面跟随手指滚动；必须在非 passive 监听器里调用才生效
     if (event.cancelable) {
       event.preventDefault();
     }
@@ -31,34 +56,41 @@ function bindTouch(element, { onDirection, threshold }) {
     const absX = Math.abs(deltaX);
     const absY = Math.abs(deltaY);
 
+    // 位移不足阈值视为轻点或抖动，不改变方向
     if (Math.max(absX, absY) < threshold) return;
 
+    // 取位移较大的轴作为滑动方向
     const direction = absX > absY
       ? (deltaX > 0 ? 'right' : 'left')
       : (deltaY > 0 ? 'down' : 'up');
 
     const isRunning = onDirection(direction);
-    
+
+    // 新增：如果游戏正在进行，记录滑动方向和时间戳用于长按加速判定
     const now = performance.now();
     if (isRunning && (!heldSwipe || heldSwipe.direction !== direction)) {
       heldSwipe = { direction, pressedAt: now };
     }
 
+    // 以当前位置为新起点，让同一次触摸可以继续触发下一次转向
     startX = event.touches[0].clientX;
     startY = event.touches[0].clientY;
   }, { passive: false });
 
+  // 手指离开或被系统打断时结束本次跟踪，下次触摸重新记录起点
   const stopTracking = () => {
     tracking = false;
     clearHeld();
   };
   element.addEventListener('touchend', stopTracking);
   element.addEventListener('touchcancel', stopTracking);
+  // 新增：切后台或失焦时清理状态
   window.addEventListener('blur', clearHeld);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clearHeld();
   });
 
+  // 新增：对外暴露加速查询接口
   return {
     clearHeld,
     isBoosting(direction, now) {
@@ -67,19 +99,38 @@ function bindTouch(element, { onDirection, threshold }) {
   };
 }
 
+/**
+ * 绑定屏幕虚拟方向键
+ *
+ * 方向键是普通按钮，用 pointerdown 触发：触屏上比 click 少一段延迟，
+ * 鼠标点击和键盘回车也都能正常工作。
+ *
+ * @param {HTMLElement} pad 虚拟方向键容器（内部按钮带 data-direction）
+ * @param {object} handlers
+ * @param {(direction: string) => boolean} handlers.onDirection 按下某个方向键时调用，返回是否正在游戏中
+ */
 function bindTouchPad(pad, { onDirection }) {
   if (!pad) return { clearHeld: () => {}, isBoosting: () => false };
 
+  // 新增：用于记录虚拟按键长按状态
   const heldPointers = new Map();
   const clearHeld = () => heldPointers.clear();
 
   pad.querySelectorAll('[data-direction]').forEach((button) => {
     button.addEventListener('pointerdown', (event) => {
+      // 阻止默认行为：避免长按弹出系统菜单、避免按钮获得焦点后被空格键误触发
       event.preventDefault();
       
+      // ★ 修复审核员发现的 Bug：强制让按钮捕获指针
+      // 防止鼠标按住按钮拖拽移出后再松开，导致 pointerup 无法触发而卡在加速态
+      if (event.pointerId !== undefined) {
+        button.setPointerCapture(event.pointerId);
+      }
+
       const direction = button.dataset.direction;
       const isRunning = onDirection(direction);
-      
+
+      // 新增：记录按下时间和方向
       if (isRunning) {
         heldPointers.set(event.pointerId, {
           direction: direction,
@@ -88,7 +139,7 @@ function bindTouchPad(pad, { onDirection }) {
       }
     });
 
-    // 注意：释放监听器必须和 pointerdown 平级，不能写在它里面！
+    // 新增：手指抬起、取消、或丢失捕获时清理状态
     const handleRelease = (event) => {
       heldPointers.delete(event.pointerId);
     };
@@ -97,11 +148,13 @@ function bindTouchPad(pad, { onDirection }) {
     button.addEventListener('lostpointercapture', handleRelease);
   });
 
+  // 新增：切后台或失焦时清理状态
   window.addEventListener('blur', clearHeld);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clearHeld();
   });
 
+  // 新增：对外暴露加速查询接口
   return {
     clearHeld,
     isBoosting(direction, now) {
