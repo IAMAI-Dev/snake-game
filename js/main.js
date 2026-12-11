@@ -1,23 +1,14 @@
 /**
  * 程序入口
- *
- * 负责把各模块“组装”起来：
- *   1. 创建事件总线、界面、游戏、渲染器
- *   2. 订阅游戏事件来更新界面
- *   3. 绑定输入
- *   4. 启动主循环
  */
 (function main() {
   const events = new EventBus();
   const ui = new GameUI();
 
-  // 上一次推进游戏逻辑的时间戳与上一渲染帧时间戳（毫秒），供主循环计时使用
   let lastTickTime = 0;
   let lastFrameTime = 0;
 
   // ---------- 订阅游戏事件 ----------
-  // 注意：必须在创建 SnakeGame 之前订阅，因为游戏构造时就会触发一次 'reset'
-
   events.on('reset', (state) => {
     ui.updateScore(state.score);
     ui.showOverlay('贪吃蛇大作战', '准备好刷新最高分了吗', '开始游戏');
@@ -25,7 +16,7 @@
 
   events.on('start', () => {
     ui.hideOverlay();
-    lastTickTime = performance.now(); // 从开始时刻重新计时，避免第一步来得太快
+    lastTickTime = performance.now();
   });
 
   events.on('pause', () => {
@@ -34,7 +25,7 @@
 
   events.on('resume', () => {
     ui.hideOverlay();
-    lastTickTime = performance.now(); // 恢复时重新计时，避免暂停时间造成连续移动
+    lastTickTime = performance.now();
   });
 
   events.on('eat', (state) => {
@@ -52,38 +43,31 @@
 
   // ---------- 创建核心模块 ----------
   const canvas = document.getElementById('game-canvas');
-  setupBestScore(events); // 必须在创建 SnakeGame 之前订阅，游戏构造时会触发一次 'reset'
+  setupBestScore(events);
   const effects = createEffects(events, CONFIG);
   const renderer = new Renderer(canvas, CONFIG, effects);
   const showRewardSkins = setupSkinPicker(document.getElementById('skin-picker'), renderer, CONFIG.rewards);
   const consumeWallProtection = setupRewards(events, renderer, showRewardSkins);
   const game = new SnakeGame(CONFIG, events, { consumeWallProtection });
 
-  // ---------- 设置：地图尺寸切换（小 / 中 / 大） ----------
   setupMapSize(game, renderer, CONFIG);
-
-  // ---------- 设置：游戏难度（低等 / 中等 / 高等） ----------
   setupDifficulty(game, CONFIG);
 
   // ---------- 绑定输入 ----------
-  // 键盘、滑动、虚拟方向键共用同一个方向处理函数，
-  // 保证三种输入方式在“准备态直接开始”“禁止掉头”等规则上完全一致
   function handleDirection(direction) {
-    // 准备状态下按方向键可直接开始游戏
     if (game.status === GAME_STATUS.READY) {
       game.start();
     }
     game.setDirection(direction);
+    return game.status === GAME_STATUS.RUNNING; // 返回状态供长按判定使用
   }
 
   const keyboard = bindKeyboard({
     onDirection(direction) {
-      handleDirection(direction);
-      // 返回值决定是否开始长按加速计时：只有游戏进行中才计时
-      return game.status === GAME_STATUS.RUNNING;
+      return handleDirection(direction);
     },
     onConfirm() {
-      game.start(); // 游戏进行中时调用无效果；结束后调用会自动重置并开始
+      game.start();
     },
     onPause() {
       if (game.status === GAME_STATUS.RUNNING) {
@@ -93,17 +77,27 @@
       }
     },
   });
-  events.on('gameover', keyboard.clearHeldKeys);
 
-  // 触控滑动：绑定在画布容器上，这样准备状态下隔着遮罩层滑动也能开始游戏
-  bindTouch(document.querySelector('.board'), {
+  // 触控滑动
+  const touchSwipe = bindTouch(document.querySelector('.board'), {
     onDirection: handleDirection,
     threshold: CONFIG.swipeThreshold,
   });
 
-  bindTouchPad(document.getElementById('touch-pad'), {
+  // 虚拟方向键
+  const touchPad = bindTouchPad(document.getElementById('touch-pad'), {
     onDirection: handleDirection,
   });
+
+  // 清理各种状态（游戏结束、暂停、重置时）
+  const clearAllHeld = () => {
+    keyboard.clearHeldKeys();
+    touchSwipe.clearHeld();
+    touchPad.clearHeld();
+  };
+  events.on('gameover', clearAllHeld);
+  events.on('pause', clearAllHeld);
+  events.on('reset', clearAllHeld);
 
   ui.onStartClick(() => {
     if (game.status === GAME_STATUS.PAUSED) {
@@ -114,16 +108,20 @@
   });
 
   // ---------- 主循环 ----------
-  // requestAnimationFrame 负责每帧绘制；基础间隔来自本局状态，长按方向键时临时加速
   function loop(now) {
     const deltaMs = lastFrameTime === 0 ? 16 : now - lastFrameTime;
     lastFrameTime = now;
 
     const baseTickInterval = game.getTickInterval();
-    const isBoosting = keyboard.isBoosting(game.direction, now);
+    // 合并三路输入的加速判定
+    const isBoosting = keyboard.isBoosting(game.direction, now) || 
+                       touchSwipe.isBoosting(game.direction, now) || 
+                       touchPad.isBoosting(game.direction, now);
+                       
     const tickInterval = isBoosting
       ? Math.min(baseTickInterval, CONFIG.boostTickInterval)
       : baseTickInterval;
+      
     if (now - lastTickTime >= tickInterval) {
       game.update();
       lastTickTime = now;
