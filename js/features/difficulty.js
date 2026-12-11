@@ -22,12 +22,13 @@ function setupDifficulty(game, config) {
     select.append(option);
   });
 
-  /** 生成下拉框的悬停提示，说明该难度的规则 */
+  /** 生成下拉框的悬停提示，说明该难度的规则与分值 */
   function describePreset(preset) {
+    const score = `普通苹果 +${preset.scorePerFood} 分，金苹果 +${preset.bonusFoodScore} 分`;
     if (preset.wrapWalls) {
-      return `${preset.label}：可穿墙，无障碍物`;
+      return `${preset.label}：可穿墙，无障碍物，${score}`;
     }
-    const rules = ['撞墙结束'];
+    const rules = ['撞墙结束', score];
     if (preset.obstaclesEnabled) rules.push('有障碍物');
     if (preset.moveObstaclesOnEat) rules.push('苹果会换障碍物位置');
     if (preset.specialFoodEnabled) rules.push('有加速 / 缩短果实');
@@ -55,6 +56,8 @@ function setupDifficulty(game, config) {
     config.obstaclesEnabled = preset.obstaclesEnabled;
     config.moveObstaclesOnEat = preset.moveObstaclesOnEat;
     config.specialFoodEnabled = preset.specialFoodEnabled;
+    config.scorePerFood = preset.scorePerFood;
+    config.bonusFoodScore = preset.bonusFoodScore;
 
     // 穿墙 / 障碍物 / 特殊果实都会影响本局规则，直接重开一局最安全
     game.reset();
