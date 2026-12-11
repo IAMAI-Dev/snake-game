@@ -22,11 +22,13 @@ const ROOT_DIR = path.resolve(__dirname, '..');
  * @param {object} [options]
  * @param {string[]} [options.scripts] 需要按顺序加载的脚本路径（相对项目根目录）
  * @param {Function} [options.random] 可选确定性随机数发生器，避免测试偶发波动
+ * @param {object} [options.globals] 追加到沙箱里的全局对象，可覆盖默认的 window / document 等桩对象
  */
 function createRuntime(options = {}) {
   const {
     scripts = ['js/config.js', 'js/events.js', 'js/game.js'],
     random = null,
+    globals = {},
   } = options;
 
   const customMath = random
@@ -48,6 +50,7 @@ function createRuntime(options = {}) {
     document: {
       getElementById: () => null,
     },
+    ...globals,
   };
 
   vm.createContext(sandbox);
@@ -57,11 +60,20 @@ function createRuntime(options = {}) {
     vm.runInContext(code, sandbox, { filename: relativePath });
   }
 
-  const exportsExpr = scripts.includes('js/features/effects.js')
-    ? '({ MAP_SIZE_PRESETS, DIFFICULTY_PRESETS, CONFIG, EventBus, DIRECTIONS, OPPOSITE_DIRECTIONS, GAME_STATUS, FOOD_TYPE, MAX_DIRECTION_QUEUE, OBSTACLE_SAFE_AHEAD, SnakeGame, createEffects })'
-    : '({ MAP_SIZE_PRESETS, DIFFICULTY_PRESETS, CONFIG, EventBus, DIRECTIONS, OPPOSITE_DIRECTIONS, GAME_STATUS, FOOD_TYPE, MAX_DIRECTION_QUEUE, OBSTACLE_SAFE_AHEAD, SnakeGame })';
+  // 按实际加载的脚本导出顶层声明，未加载的模块不导出，避免引用不存在的名字
+  const exportNames = [];
+  if (scripts.includes('js/config.js')) exportNames.push('MAP_SIZE_PRESETS', 'DIFFICULTY_PRESETS', 'CONFIG');
+  if (scripts.includes('js/events.js')) exportNames.push('EventBus');
+  if (scripts.includes('js/game.js')) {
+    exportNames.push(
+      'DIRECTIONS', 'OPPOSITE_DIRECTIONS', 'GAME_STATUS', 'FOOD_TYPE',
+      'MAX_DIRECTION_QUEUE', 'OBSTACLE_SAFE_AHEAD', 'SnakeGame',
+    );
+  }
+  if (scripts.includes('js/features/effects.js')) exportNames.push('createEffects');
+  if (scripts.includes('js/features/sound.js')) exportNames.push('setupSound');
 
-  return vm.runInContext(exportsExpr, sandbox);
+  return vm.runInContext(`({ ${exportNames.join(', ')} })`, sandbox);
 }
 
 /** 构造浅拷贝的配置对象，避免单测修改配置影响其他用例 */
@@ -785,6 +797,193 @@ describe('项目架构与硬性规范静态检查', () => {
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'package.json')), false, '项目要求零 npm 依赖，不应提交 package.json');
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'node_modules')), false, '不应存在 node_modules 目录');
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'LICENSE')), true, '必须保留 LICENSE 文件');
+  });
+});
+
+// ============================================================================
+// 8. 音效模块（Web Audio 合成）
+// ============================================================================
+
+describe('音效模块', () => {
+  /**
+   * 构造音效模块的运行环境：假的 localStorage、假的复选框与假的 AudioContext
+   * @param {object} [options]
+   * @param {boolean} [options.hasAudioContext] 浏览器是否提供 AudioContext
+   * @param {string|null} [options.savedMuted] 本地存储里已有的静音记录
+   */
+  function createSoundRuntime({ hasAudioContext = true, savedMuted = null } = {}) {
+    const storage = new Map();
+    if (savedMuted !== null) storage.set('snake-sound-muted', savedMuted);
+
+    const oscillators = [];
+    let createdContexts = 0;
+
+    const toggle = {
+      checked: true,
+      listeners: {},
+      blurred: 0,
+      addEventListener(name, handler) {
+        this.listeners[name] = handler;
+      },
+      blur() {
+        this.blurred += 1;
+      },
+    };
+
+    class FakeAudioContext {
+      constructor() {
+        createdContexts += 1;
+        this.state = 'suspended';
+        this.currentTime = 1;
+        this.destination = {};
+        this.resumed = 0;
+      }
+
+      resume() {
+        this.resumed += 1;
+        this.state = 'running';
+        return Promise.resolve();
+      }
+
+      createOscillator() {
+        const oscillator = {
+          type: 'sine',
+          freq: null,
+          frequency: { setValueAtTime: (freq) => { oscillator.freq = freq; } },
+          connect() {},
+          start() {},
+          stop() {},
+        };
+        oscillators.push(oscillator);
+        return oscillator;
+      }
+
+      createGain() {
+        return {
+          gain: {
+            setValueAtTime() {},
+            linearRampToValueAtTime() {},
+            exponentialRampToValueAtTime() {},
+          },
+          connect() {},
+        };
+      }
+    }
+
+    const runtime = createRuntime({
+      scripts: ['js/config.js', 'js/events.js', 'js/features/sound.js'],
+      globals: {
+        localStorage: {
+          getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+          setItem: (key, value) => storage.set(key, value),
+        },
+        document: { getElementById: (id) => (id === 'sound-toggle' ? toggle : null) },
+        window: hasAudioContext ? { AudioContext: FakeAudioContext } : {},
+      },
+    });
+
+    const events = new runtime.EventBus();
+    const sound = runtime.setupSound(events, runtime.CONFIG);
+
+    return {
+      runtime,
+      events,
+      sound,
+      toggle,
+      oscillators,
+      storage,
+      getCreatedContexts: () => createdContexts,
+    };
+  }
+
+  test('开启音效时按事件播放对应提示音，且全程复用同一个音频上下文', () => {
+    const { runtime, events, oscillators, getCreatedContexts } = createSoundRuntime();
+    const { tones } = runtime.CONFIG.sound;
+    // 配置来自 vm 沙箱，用 plain() 转成宿主对象后再做严格比较
+    const expected = (name) => plain(tones[name].map((note) => note.freq));
+
+    // 每次触发前清空记录，只比较“这一声”播放的音符
+    let lastOscillators = [];
+    const played = () => {
+      lastOscillators = oscillators.slice();
+      oscillators.length = 0;
+      return lastOscillators.map((item) => item.freq);
+    };
+
+    events.emit('start', {});
+    assert.deepEqual(played(), expected('start'));
+
+    events.emit('eat', { foodType: 'normal' });
+    assert.deepEqual(played(), expected('eatNormal'));
+
+    events.emit('eat', { foodType: 'bonus' });
+    assert.deepEqual(played(), expected('eatBonus'));
+
+    events.emit('wall-protected', { cell: { x: 0, y: 0 } });
+    assert.deepEqual(played(), expected('shield'));
+
+    // 撞墙用更“电子”的方波，覆盖默认波形
+    events.emit('gameover', { reason: 'wall' });
+    assert.deepEqual(played(), expected('crashWall'));
+    assert.ok(lastOscillators.every((item) => item.type === 'square'), '撞墙提示音应使用配置里的 square 波形');
+
+    events.emit('gameover', { reason: 'win' });
+    assert.deepEqual(played(), expected('win'));
+
+    // 未知的 foodType / reason 找不到提示音时安静跳过，不抛异常
+    events.emit('eat', { foodType: 'unknown' });
+    events.emit('gameover', { reason: 'unknown' });
+    assert.deepEqual(played(), [], '找不到对应提示音时不应发声');
+
+    assert.equal(getCreatedContexts(), 1, '音频上下文应只创建一次并被复用');
+  });
+
+  test('静音或浏览器不支持 Web Audio 时不创建振荡器，游戏事件不抛异常', () => {
+    // 已保存“静音”：即使浏览器支持也不发声
+    const muted = createSoundRuntime({ savedMuted: 'true' });
+    assert.equal(muted.sound.isMuted(), true);
+    assert.equal(muted.toggle.checked, false, '复选框应反映已保存的静音状态');
+
+    muted.events.emit('start', {});
+    muted.events.emit('eat', { foodType: 'normal' });
+    muted.events.emit('gameover', { reason: 'self' });
+    assert.equal(muted.oscillators.length, 0, '静音时不应创建任何振荡器');
+    assert.equal(muted.getCreatedContexts(), 0, '静音时不应创建音频上下文');
+
+    // 浏览器不支持 Web Audio：未静音也不发声，但订阅的事件照常处理
+    const unsupported = createSoundRuntime({ hasAudioContext: false });
+    unsupported.events.emit('start', {});
+    unsupported.events.emit('eat', { foodType: 'bonus' });
+    unsupported.events.emit('pause', {});
+    unsupported.events.emit('resume', {});
+    unsupported.events.emit('gameover', { reason: 'obstacle' });
+    assert.equal(unsupported.oscillators.length, 0);
+    assert.equal(unsupported.getCreatedContexts(), 0);
+  });
+
+  test('静音开关记住选择，鼠标点击后失焦以免空格键误触发', () => {
+    const { events, sound, toggle, oscillators, storage } = createSoundRuntime();
+
+    // 鼠标点击：取消勾选 → 静音并写入本地存储，同时让复选框失焦
+    toggle.listeners.pointerdown();
+    toggle.checked = false;
+    toggle.listeners.change();
+    assert.equal(sound.isMuted(), true);
+    assert.equal(storage.get('snake-sound-muted'), 'true');
+    assert.equal(toggle.blurred, 1, '鼠标操作后应失焦，避免之后按空格重复切换');
+
+    events.emit('eat', { foodType: 'normal' });
+    assert.equal(oscillators.length, 0, '静音后不应再发声');
+
+    // 键盘操作（Tab + 空格）：重新勾选 → 恢复发声，但保留焦点
+    toggle.checked = true;
+    toggle.listeners.change();
+    assert.equal(sound.isMuted(), false);
+    assert.equal(storage.get('snake-sound-muted'), 'false');
+    assert.equal(toggle.blurred, 1, '键盘操作时不应抢走焦点');
+
+    events.emit('eat', { foodType: 'normal' });
+    assert.equal(oscillators.length, 1, '恢复后应重新发声');
   });
 });
 
