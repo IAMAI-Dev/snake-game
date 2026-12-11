@@ -52,6 +52,7 @@
 
   setupMapSize(game, renderer, CONFIG);
   setupDifficulty(game, CONFIG);
+  setupTheme(renderer);
 
   // ---------- 绑定输入 ----------
   function handleDirection(direction) {
