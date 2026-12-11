@@ -64,6 +64,7 @@
 
   // ---------- 设置：游戏难度（低等 / 中等 / 高等） ----------
   setupDifficulty(game, CONFIG);
+    // 主题选择在运行时读取 CSS 变量，必须在渲染器创建之后初始化
   setupTheme(renderer);
 
   // ---------- 设置：音效开关（音效本身通过订阅事件播放） ----------
@@ -78,13 +79,12 @@
       game.start();
     }
     game.setDirection(direction);
+    return game.status === GAME_STATUS.RUNNING; // 返回 1(true) 表示开始长按计时
   }
 
   const keyboard = bindKeyboard({
     onDirection(direction) {
-      handleDirection(direction);
-      // 返回值决定是否开始长按加速计时：只有游戏进行中才计时
-      return game.status === GAME_STATUS.RUNNING;
+      return handleDirection(direction);
     },
     onConfirm() {
       game.start(); // 游戏进行中时调用无效果；结束后调用会自动重置并开始
@@ -97,17 +97,27 @@
       }
     },
   });
-  events.on('gameover', keyboard.clearHeldKeys);
 
-  // 触控滑动：绑定在画布容器上，这样准备状态下隔着遮罩层滑动也能开始游戏
-  bindTouch(document.querySelector('.board'), {
+  // 触控滑动
+  const touchSwipe = bindTouch(document.querySelector('.board'), {
     onDirection: handleDirection,
     threshold: CONFIG.swipeThreshold,
   });
 
-  bindTouchPad(document.getElementById('touch-pad'), {
+  // 虚拟方向键
+  const touchPad = bindTouchPad(document.getElementById('touch-pad'), {
     onDirection: handleDirection,
   });
+
+   // 清理各种状态（游戏结束、暂停、重置时），同时清空键盘、触控滑动、虚拟方向键三路的按住状态
+  const clearAllHeld = () => {
+    keyboard.clearHeldKeys();
+    touchSwipe.clearHeld();
+    touchPad.clearHeld();
+  };
+  events.on('gameover', clearAllHeld);
+  events.on('pause', clearAllHeld);
+  events.on('reset', clearAllHeld);
 
   ui.onStartClick(() => {
     if (game.status === GAME_STATUS.PAUSED) {
@@ -124,7 +134,11 @@
     lastFrameTime = now;
 
     const baseTickInterval = game.getTickInterval();
-    const isBoosting = keyboard.isBoosting(game.direction, now);
+    // 合并三路输入的加速判定
+    const isBoosting = keyboard.isBoosting(game.direction, now) || 
+                       touchSwipe.isBoosting(game.direction, now) || 
+                       touchPad.isBoosting(game.direction, now);
+                       
     const tickInterval = isBoosting
       ? Math.min(baseTickInterval, CONFIG.boostTickInterval)
       : baseTickInterval;
