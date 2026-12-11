@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>贪吃蛇 Snake</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/theme.css">
 </head>
 <body>
   <main class="app">
@@ -34,7 +35,7 @@
       <button id="leaderboard-button" class="button button--ghost button--small" type="button">排行榜</button>
     </div>
 
-    <!-- 设置区域：地图尺寸 / 难度下拉框 + 蛇皮肤 + 奖励兑换
+    <!-- 设置区域：地图尺寸 / 难度 / 主题下拉框 + 蛇皮肤 + 奖励兑换
          下拉框选项由 js/features/ 下对应脚本生成 -->
     <section id="settings" class="settings" aria-label="游戏设置" hidden>
       <div class="settings-group">
@@ -44,6 +45,10 @@
       <div class="settings-group">
         <label class="settings-label" for="difficulty-select">难度</label>
         <select id="difficulty-select" class="settings-select"></select>
+      </div>
+      <div class="settings-group">
+        <label class="settings-label" for="theme-select">主题</label>
+        <select id="theme-select" class="settings-select"></select>
       </div>
 
       <fieldset class="skin-picker" id="skin-picker">
@@ -182,6 +187,7 @@
   <script src="js/features/best-score.js"></script>
   <script src="js/features/leaderboard.js"></script>
   <script src="js/features/effects.js"></script>
+  <script src="js/features/theme.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
