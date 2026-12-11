@@ -179,4 +179,73 @@ const CONFIG = {
     shieldShakeDurationMs: 170,
     shieldShakeAmplitudePx: 2.5,
   },
+
+  // ---------- 音效（Web Audio 合成，不使用音频文件） ----------
+
+  sound: {
+    // 主音量（0 ~ 1），所有提示音共用
+    volume: 0.18,
+
+    // 单个音符的起音时间（秒）：太慢会发闷，太短会有爆音
+    attackSeconds: 0.008,
+
+    // 相邻音符之间的间隔（秒）
+    noteGapSeconds: 0.015,
+
+    // 默认波形：sine 最柔和，triangle 略带电子感，square 最“8 位机”
+    defaultWave: 'triangle',
+
+    // 各提示音的音符序列：freq 是频率（Hz），seconds 是时长（秒），
+    // wave 可单独覆盖默认波形。改音高 / 节奏只需要改这里，不用碰 sound.js
+    tones: {
+      start: [
+        { freq: 440, seconds: 0.07 },
+        { freq: 660, seconds: 0.1 },
+      ],
+      eatNormal: [
+        { freq: 620, seconds: 0.07 },
+      ],
+      eatBonus: [
+        { freq: 660, seconds: 0.07 },
+        { freq: 880, seconds: 0.07 },
+        { freq: 1320, seconds: 0.14 },
+      ],
+      eatSpeed: [
+        { freq: 520, seconds: 0.05 },
+        { freq: 780, seconds: 0.08 },
+      ],
+      eatShrink: [
+        { freq: 700, seconds: 0.06 },
+        { freq: 470, seconds: 0.09 },
+      ],
+      pause: [
+        { freq: 420, seconds: 0.09 },
+      ],
+      resume: [
+        { freq: 520, seconds: 0.09 },
+      ],
+      shield: [
+        { freq: 880, seconds: 0.06 },
+        { freq: 1175, seconds: 0.12 },
+      ],
+      crashWall: [
+        { freq: 300, seconds: 0.14, wave: 'square' },
+        { freq: 180, seconds: 0.24, wave: 'square' },
+      ],
+      crashSelf: [
+        { freq: 260, seconds: 0.14, wave: 'square' },
+        { freq: 150, seconds: 0.24, wave: 'square' },
+      ],
+      crashObstacle: [
+        { freq: 240, seconds: 0.14, wave: 'square' },
+        { freq: 140, seconds: 0.24, wave: 'square' },
+      ],
+      win: [
+        { freq: 523, seconds: 0.1 },
+        { freq: 659, seconds: 0.1 },
+        { freq: 784, seconds: 0.1 },
+        { freq: 1047, seconds: 0.2 },
+      ],
+    },
+  },
 };
