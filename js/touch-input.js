@@ -22,8 +22,9 @@
  * @param {object} handlers
  * @param {(direction: string) => boolean} handlers.onDirection 识别出方向时调用，返回是否正在游戏中
  * @param {number} handlers.threshold 触发转向所需的最小滑动距离（像素）
+ * @param {() => boolean} handlers.isActive 判断当前是否允许响应手势（仅运行态允许）
  */
-function bindTouch(element, { onDirection, threshold }) {
+function bindTouch(element, { onDirection, threshold, isActive }) {
   let startX = 0;
   let startY = 0;
   let tracking = false;
@@ -32,6 +33,9 @@ function bindTouch(element, { onDirection, threshold }) {
   const clearHeld = () => { heldSwipe = null; };
 
   element.addEventListener('touchstart', (event) => {
+    // ★ 修复：如果游戏未处于运行状态（如菜单遮罩层显示时），直接忽略触摸事件
+    if (!isActive()) return;
+
     // 多指操作（如双指缩放）不参与方向判定，避免误触
     if (event.touches.length !== 1) {
       tracking = false;
@@ -45,6 +49,9 @@ function bindTouch(element, { onDirection, threshold }) {
   }, { passive: true });
 
   element.addEventListener('touchmove', (event) => {
+    // ★ 修复：如果游戏未处于运行状态，忽略滑动事件
+    if (!isActive()) return;
+
     // 阻止页面跟随手指滚动；必须在非 passive 监听器里调用才生效
     if (event.cancelable) {
       event.preventDefault();
@@ -109,8 +116,9 @@ function bindTouch(element, { onDirection, threshold }) {
  * @param {HTMLElement} pad 虚拟方向键容器（内部按钮带 data-direction）
  * @param {object} handlers
  * @param {(direction: string) => boolean} handlers.onDirection 按下某个方向键时调用，返回是否正在游戏中
+ * @param {() => boolean} handlers.isActive 判断当前是否允许响应按键（仅运行态允许）
  */
-function bindTouchPad(pad, { onDirection }) {
+function bindTouchPad(pad, { onDirection, isActive }) {
   if (!pad) return { clearHeld: () => {}, isBoosting: () => false };
 
   // 用于记录虚拟按键长按状态
@@ -119,6 +127,9 @@ function bindTouchPad(pad, { onDirection }) {
 
   pad.querySelectorAll('[data-direction]').forEach((button) => {
     button.addEventListener('pointerdown', (event) => {
+      // ★ 修复：如果游戏未处于运行状态，虚拟方向键不响应（防止绕过菜单直接开局）
+      if (!isActive()) return;
+
       // 阻止默认行为：避免长按弹出系统菜单、避免按钮获得焦点后被空格键误触发
       event.preventDefault();
       
