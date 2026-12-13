@@ -810,13 +810,23 @@ describe('音效模块', () => {
    * @param {object} [options]
    * @param {boolean} [options.hasAudioContext] 浏览器是否提供 AudioContext
    * @param {string|null} [options.savedMuted] 本地存储里已有的静音记录
+   * @param {string} [options.savedKey] 静音记录所在的键名（默认新键名）
+   * @param {string} [options.initialState] 音频上下文创建后的状态
+   * @param {boolean} [options.resumeFails] resume() 是否失败
    */
-  function createSoundRuntime({ hasAudioContext = true, savedMuted = null } = {}) {
+  function createSoundRuntime({
+    hasAudioContext = true,
+    savedMuted = null,
+    savedKey = 'snake.sound.muted',
+    initialState = 'running',
+    resumeFails = false,
+  } = {}) {
     const storage = new Map();
-    if (savedMuted !== null) storage.set('snake-sound-muted', savedMuted);
+    if (savedMuted !== null) storage.set(savedKey, savedMuted);
 
     const oscillators = [];
-    let createdContexts = 0;
+    const gains = [];
+    const contexts = [];
 
     const toggle = {
       checked: true,
@@ -832,41 +842,56 @@ describe('音效模块', () => {
 
     class FakeAudioContext {
       constructor() {
-        createdContexts += 1;
-        this.state = 'suspended';
+        contexts.push(this);
+        this.state = initialState;
         this.currentTime = 1;
         this.destination = {};
-        this.resumed = 0;
+        this.resumeCalls = 0;
+        this.pendingResumes = [];
       }
 
       resume() {
-        this.resumed += 1;
-        this.state = 'running';
-        return Promise.resolve();
+        this.resumeCalls += 1;
+        if (resumeFails) return Promise.reject(new Error('blocked'));
+        // 由测试手动放行，模拟“恢复需要一点时间”
+        return new Promise((resolve) => {
+          this.pendingResumes.push(() => {
+            this.state = 'running';
+            resolve();
+          });
+        });
       }
 
       createOscillator() {
         const oscillator = {
           type: 'sine',
           freq: null,
+          stoppedAt: null,
+          onended: null,
           frequency: { setValueAtTime: (freq) => { oscillator.freq = freq; } },
           connect() {},
           start() {},
-          stop() {},
+          stop(when) { oscillator.stoppedAt = when; },
         };
         oscillators.push(oscillator);
         return oscillator;
       }
 
       createGain() {
-        return {
+        const gain = {
+          cancelled: 0,
+          fadedTo: null,
           gain: {
             setValueAtTime() {},
             linearRampToValueAtTime() {},
             exponentialRampToValueAtTime() {},
+            cancelScheduledValues() { gain.cancelled += 1; },
+            setTargetAtTime(value) { gain.fadedTo = value; },
           },
           connect() {},
         };
+        gains.push(gain);
+        return gain;
       }
     }
 
@@ -876,6 +901,7 @@ describe('音效模块', () => {
         localStorage: {
           getItem: (key) => (storage.has(key) ? storage.get(key) : null),
           setItem: (key, value) => storage.set(key, value),
+          removeItem: (key) => storage.delete(key),
         },
         document: { getElementById: (id) => (id === 'sound-toggle' ? toggle : null) },
         window: hasAudioContext ? { AudioContext: FakeAudioContext } : {},
@@ -891,8 +917,18 @@ describe('音效模块', () => {
       sound,
       toggle,
       oscillators,
+      gains,
+      contexts,
       storage,
-      getCreatedContexts: () => createdContexts,
+      getCreatedContexts: () => contexts.length,
+      /** 放行所有等待中的 resume()，模拟上下文恢复完成 */
+      flushResume() {
+        for (const context of contexts) {
+          const pending = context.pendingResumes;
+          context.pendingResumes = [];
+          pending.forEach((resolve) => resolve());
+        }
+      },
     };
   }
 
@@ -919,6 +955,19 @@ describe('音效模块', () => {
     events.emit('eat', { foodType: 'bonus' });
     assert.deepEqual(played(), expected('eatBonus'));
 
+    // 特殊果实与暂停 / 继续的映射同样要守住，改 config 时才不会悄悄失效
+    events.emit('eat', { foodType: 'speed' });
+    assert.deepEqual(played(), expected('eatSpeed'));
+
+    events.emit('eat', { foodType: 'shrink' });
+    assert.deepEqual(played(), expected('eatShrink'));
+
+    events.emit('pause', {});
+    assert.deepEqual(played(), expected('pause'));
+
+    events.emit('resume', {});
+    assert.deepEqual(played(), expected('resume'));
+
     events.emit('wall-protected', { cell: { x: 0, y: 0 } });
     assert.deepEqual(played(), expected('shield'));
 
@@ -926,6 +975,12 @@ describe('音效模块', () => {
     events.emit('gameover', { reason: 'wall' });
     assert.deepEqual(played(), expected('crashWall'));
     assert.ok(lastOscillators.every((item) => item.type === 'square'), '撞墙提示音应使用配置里的 square 波形');
+
+    events.emit('gameover', { reason: 'self' });
+    assert.deepEqual(played(), expected('crashSelf'));
+
+    events.emit('gameover', { reason: 'obstacle' });
+    assert.deepEqual(played(), expected('crashObstacle'));
 
     events.emit('gameover', { reason: 'win' });
     assert.deepEqual(played(), expected('win'));
@@ -961,7 +1016,7 @@ describe('音效模块', () => {
     assert.equal(unsupported.getCreatedContexts(), 0);
   });
 
-  test('静音开关记住选择，鼠标点击后失焦以免空格键误触发', () => {
+  test('静音开关记住选择、兼容旧键名，鼠标点击后失焦以免空格键误触发', () => {
     const { events, sound, toggle, oscillators, storage } = createSoundRuntime();
 
     // 鼠标点击：取消勾选 → 静音并写入本地存储，同时让复选框失焦
@@ -969,7 +1024,7 @@ describe('音效模块', () => {
     toggle.checked = false;
     toggle.listeners.change();
     assert.equal(sound.isMuted(), true);
-    assert.equal(storage.get('snake-sound-muted'), 'true');
+    assert.equal(storage.get('snake.sound.muted'), 'true');
     assert.equal(toggle.blurred, 1, '鼠标操作后应失焦，避免之后按空格重复切换');
 
     events.emit('eat', { foodType: 'normal' });
@@ -979,11 +1034,70 @@ describe('音效模块', () => {
     toggle.checked = true;
     toggle.listeners.change();
     assert.equal(sound.isMuted(), false);
-    assert.equal(storage.get('snake-sound-muted'), 'false');
+    assert.equal(storage.get('snake.sound.muted'), 'false');
     assert.equal(toggle.blurred, 1, '键盘操作时不应抢走焦点');
 
     events.emit('eat', { foodType: 'normal' });
     assert.equal(oscillators.length, 1, '恢复后应重新发声');
+
+    // 旧键名仍能读到静音状态；下一次保存会写入新键并清掉旧键
+    const legacy = createSoundRuntime({ savedMuted: 'true', savedKey: 'snake-sound-muted' });
+    assert.equal(legacy.sound.isMuted(), true, '应兼容旧键名的静音记录');
+    assert.equal(legacy.toggle.checked, false);
+    legacy.toggle.checked = true;
+    legacy.toggle.listeners.change();
+    assert.equal(legacy.storage.get('snake.sound.muted'), 'false');
+    assert.equal(legacy.storage.has('snake-sound-muted'), false, '迁移后应清掉旧键，避免两套键并存');
+  });
+
+  test('静音会立刻掐掉正在响的音符，而不只是拦住后续发声', () => {
+    const { events, toggle, oscillators, gains } = createSoundRuntime();
+
+    events.emit('gameover', { reason: 'wall' });
+    assert.equal(oscillators.length, 2, '撞墙提示音应先排两个音符');
+
+    toggle.checked = false;
+    toggle.listeners.change();
+
+    assert.ok(oscillators.every((item) => item.stoppedAt !== null), '正在响的音符应被停止');
+    assert.ok(gains.every((item) => item.cancelled > 0 && item.fadedTo === 0.0001), '停止前应取消原包络并淡出');
+
+    // 掐掉之后不再排新的音符
+    events.emit('start', {});
+    assert.equal(oscillators.length, 2, '静音后不应再排新音符');
+  });
+
+  test('上下文挂起时等 resume() 完成再排音符，恢复期间与恢复失败都不堆积声音', async () => {
+    const { runtime, events, oscillators, contexts, flushResume } = createSoundRuntime({ initialState: 'suspended' });
+    const { tones } = runtime.CONFIG.sound;
+    const expected = (name) => plain(tones[name].map((note) => note.freq));
+
+    events.emit('start', {});
+    assert.equal(oscillators.length, 0, '上下文挂起时不应立刻排音符');
+    assert.equal(contexts[0].resumeCalls, 1, '应发起一次恢复');
+
+    // 恢复期间到来的提示音直接丢弃：否则它们会挤在恢复后的同一瞬间一起响
+    events.emit('eat', { foodType: 'normal' });
+    assert.equal(contexts[0].resumeCalls, 1, '恢复期间不应重复发起恢复');
+
+    flushResume();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(oscillators.map((item) => item.freq), expected('start'), '恢复完成后只播放最先那一声');
+    assert.equal(contexts[0].state, 'running');
+
+    // 恢复之后回到同步播放
+    oscillators.length = 0;
+    events.emit('pause', {});
+    assert.deepEqual(oscillators.map((item) => item.freq), expected('pause'));
+
+    // resume() 失败时放弃这一声，并且不会卡住后续的重试
+    const failed = createSoundRuntime({ initialState: 'suspended', resumeFails: true });
+    failed.events.emit('start', {});
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(failed.oscillators.length, 0, '恢复失败时应放弃这一声');
+
+    failed.events.emit('pause', {});
+    assert.equal(failed.contexts[0].resumeCalls, 2, '恢复失败后应允许再次尝试');
   });
 });
 

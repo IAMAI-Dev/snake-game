@@ -189,6 +189,9 @@ const CONFIG = {
     // 相邻音符之间的间隔（秒）
     noteGapSeconds: 0.015,
 
+    // 静音时正在响的音符淡出的时间常数（秒）：太小会听到“咔哒”，太大则关不干净
+    muteFadeSeconds: 0.01,
+
     // 默认波形：sine 最柔和，triangle 略带电子感，square 最“8 位机”
     defaultWave: 'triangle',
 

@@ -8,8 +8,11 @@
  * 之后的吃食、碰撞等事件都发生在主循环里，直接复用同一个上下文。
  */
 
-// 静音选择在本地存储里的键名
-const SOUND_STORAGE_KEY = 'snake-sound-muted';
+// 静音选择在本地存储里的键名：与 snake.rewards.v1 一样用点号分层，避免各模块撞名
+const SOUND_STORAGE_KEY = 'snake.sound.muted';
+
+// 上一版用过的键名：读取时兼容，写入后顺手清掉，避免两套键长期并存
+const SOUND_LEGACY_STORAGE_KEY = 'snake-sound-muted';
 
 // eat 事件的 foodType → 提示音名
 const SOUND_EAT_TONES = Object.freeze({
@@ -37,11 +40,16 @@ function setupSound(events, config) {
   const settings = config.sound;
   const toggle = document.getElementById('sound-toggle');
   let context = null;
+  // 正在发声的音符；静音时靠它把声音立刻掐掉，而不是等它自己响完
+  const playing = new Set();
+  // 上下文挂起时同一时刻只等一次恢复，期间到来的提示音直接丢弃
+  let resuming = false;
 
   /** 读取上次的静音选择；存储不可用时按“开启音效”处理 */
   function readMuted() {
     try {
-      return localStorage.getItem(SOUND_STORAGE_KEY) === 'true';
+      const saved = localStorage.getItem(SOUND_STORAGE_KEY) ?? localStorage.getItem(SOUND_LEGACY_STORAGE_KEY);
+      return saved === 'true';
     } catch (error) {
       // 某些浏览器会限制 file:// 页面的存储，音效仍在当前页面可用。
       return false;
@@ -53,6 +61,7 @@ function setupSound(events, config) {
   function saveMuted() {
     try {
       localStorage.setItem(SOUND_STORAGE_KEY, String(muted));
+      localStorage.removeItem(SOUND_LEGACY_STORAGE_KEY);
     } catch (error) {
       // 存储不可用时只在当前页面生效。
     }
@@ -71,15 +80,18 @@ function setupSound(events, config) {
     return context;
   }
 
-  /** 标签页切到后台再回来时上下文可能被挂起，播放前确保它处于运行状态 */
+  /**
+   * 尝试恢复被挂起的上下文（标签页切到后台再回来、或被系统打断时会出现）
+   * @returns {Promise<boolean>} 恢复完成后上下文是否处于运行状态
+   */
   function resumeContext(audio) {
-    if (audio.state !== 'suspended') return;
     try {
       const resumed = audio.resume();
-      // 旧版 Safari 的 resume() 不返回 Promise
-      if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
+      // 旧版 Safari 的 resume() 不返回 Promise，只能按“已恢复”处理
+      if (!resumed || typeof resumed.then !== 'function') return Promise.resolve(true);
+      return resumed.then(() => audio.state === 'running', () => false);
     } catch (error) {
-      // 恢复失败时这一声不响即可，不影响游戏本身。
+      return Promise.resolve(false);
     }
   }
 
@@ -103,8 +115,40 @@ function setupSound(events, config) {
 
     oscillator.connect(gain);
     gain.connect(audio.destination);
+
+    // 记下正在发声的音符，播完由 onended 移除；静音时据此掐掉
+    const voice = { oscillator, gain };
+    playing.add(voice);
+    oscillator.onended = () => playing.delete(voice);
+
     oscillator.start(startAt);
     oscillator.stop(endAt + 0.02);
+  }
+
+  /** 掐掉所有正在发声的音符：先快速淡出再停止，避免直接切断产生爆音 */
+  function stopAll() {
+    if (!context || playing.size === 0) return;
+    const now = context.currentTime;
+    for (const { oscillator, gain } of playing) {
+      try {
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setTargetAtTime(0.0001, now, settings.muteFadeSeconds);
+        oscillator.stop(now + settings.muteFadeSeconds * 4);
+      } catch (error) {
+        // 已经播完或尚未开始的音符会抛错，忽略即可。
+      }
+    }
+    playing.clear();
+  }
+
+  /** 在上下文运行状态下把一个提示音序列排进时间线 */
+  function schedule(audio, notes) {
+    if (muted) return;
+    let startAt = audio.currentTime;
+    for (const note of notes) {
+      playNote(audio, note, startAt);
+      startAt += note.seconds + settings.noteGapSeconds;
+    }
   }
 
   /** 播放配置里的一个提示音序列；静音、不支持或没有对应配置时直接返回 */
@@ -115,13 +159,19 @@ function setupSound(events, config) {
 
     const audio = getContext();
     if (!audio) return;
-    resumeContext(audio);
 
-    let startAt = audio.currentTime;
-    for (const note of notes) {
-      playNote(audio, note, startAt);
-      startAt += note.seconds + settings.noteGapSeconds;
+    // 上下文挂起时 currentTime 是冻结的：此时排的音符会全部挤在恢复后的同一瞬间。
+    // 所以先等 resume() 完成再排；恢复期间到来的提示音直接丢弃，恢复失败也放弃这一声。
+    if (audio.state !== 'running') {
+      if (resuming) return;
+      resuming = true;
+      resumeContext(audio).then((resumed) => {
+        resuming = false;
+        if (resumed) schedule(audio, notes);
+      });
+      return;
     }
+    schedule(audio, notes);
   }
 
   events.on('start', () => play('start'));
@@ -144,6 +194,8 @@ function setupSound(events, config) {
     toggle.addEventListener('change', () => {
       muted = !toggle.checked;
       saveMuted();
+      // 静音要立刻生效：正在响的那一声也要掐掉，而不只是拦住后续发声
+      if (muted) stopAll();
       if (usedPointer) {
         toggle.blur();
         usedPointer = false;
