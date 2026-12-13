@@ -86,6 +86,10 @@
   const consumeWallProtection = setupRewards(events, renderer, showRewardSkins);
   const game = new SnakeGame(CONFIG, events, { consumeWallProtection });
 
+  // ---------- 新增功能模块 ----------
+  // 在 game 创建后接入：getGame 可以直接取得实例，面板暂停 / 恢复时无需延迟读取
+  setupLeaderboard(events, { getGame: () => game });
+
   // ---------- 设置：地图尺寸切换（小 / 中 / 大） ----------
   setupMapSize(game, renderer, CONFIG);
 
