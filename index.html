@@ -27,8 +27,15 @@
           <span class="scoreboard-label">最高分</span>
           <span id="best-score" class="scoreboard-value">0</span>
         </div>
+        <!-- 新增：通用暂停/继续按钮（初始不可用，游戏开始后激活） -->
+        <button id="pause-button" class="pause-button" type="button" disabled>暂停</button>
       </div>
     </header>
+
+    <!-- 顶部工具栏：排行榜入口独立于设置区，设置区隐藏时也能打开 -->
+    <div class="toolbar">
+      <button id="leaderboard-button" class="button button--ghost button--small" type="button">排行榜</button>
+    </div>
 
     <!-- 设置区域：地图尺寸 / 难度 / 主题下拉框 + 蛇皮肤 + 奖励兑换
          下拉框选项由 js/features/ 下对应脚本生成 -->
@@ -44,6 +51,10 @@
       <div class="settings-group">
         <label class="settings-label" for="theme-select">主题</label>
         <select id="theme-select" class="settings-select"></select>
+      </div>
+      <div class="settings-group">
+        <label class="settings-label" for="sound-toggle">音效</label>
+        <input id="sound-toggle" class="settings-checkbox" type="checkbox" checked>
       </div>
 
       <fieldset class="skin-picker" id="skin-picker">
@@ -97,20 +108,26 @@
       <canvas id="game-canvas" class="board-canvas"></canvas>
       <p class="wall-protection-notice" id="wall-protection-notice" role="status" hidden></p>
       <div id="overlay" class="overlay">
-  <div class="menu-card">
-    <h1 id="overlay-title" class="overlay-title">贪吃蛇大作战</h1>
-    
-    <div class="instructions">
-  <p><strong>🐍 游戏规则</strong></p>
-  <p>吃掉苹果，身体就会变长。</p>
-  <p>低等可穿墙，中等撞墙结束，高等有障碍物；地狱会移动障碍物，并出现加速 / 缩短果实。</p>
-  <p>普通苹果按难度 +10 / 15 / 20 / 30 分，金苹果 +50 / 75 / 100 / 150 分；特殊果实不加分。</p>
-</div>
+        <div class="menu-card">
+          <h1 id="overlay-title" class="overlay-title">贪吃蛇大作战</h1>
 
-    <p id="overlay-message" class="overlay-message">准备好刷新最高分了吗？</p>
-    <button id="start-button" class="button" type="button">开始游戏</button>
-  </div>
-</div>
+          <div class="instructions">
+            <p><strong>🐍 游戏规则</strong></p>
+            <p>吃掉苹果，身体就会变长。</p>
+            <p>低等可穿墙，中等撞墙结束，高等有障碍物；地狱会移动障碍物，并出现加速 / 缩短果实。</p>
+            <p>普通苹果按难度 +10 / 15 / 20 / 30 分，金苹果 +50 / 75 / 100 / 150 分；特殊果实不加分。</p>
+          </div>
+
+          <p id="overlay-message" class="overlay-message">准备好刷新最高分了吗？</p>
+          <!-- 本局分数不够进榜时由 js/features/leaderboard.js 填入提示 -->
+          <p id="leaderboard-hint" class="leaderboard-hint" role="status" hidden></p>
+          <div class="overlay-actions">
+            <button id="start-button" class="button" type="button">开始游戏</button>
+            <!-- 游戏结束进入前 10 名时出现，点开排行榜弹窗填写昵称 -->
+            <button id="leaderboard-save-button" class="button button--ghost button--small" type="button" hidden>保存成绩到排行榜</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <footer class="hint">
@@ -125,6 +142,38 @@
       <button class="touch-pad-button touch-pad-right" type="button" data-direction="right" aria-label="向右"></button>
     </nav>
   </main>
+
+  <!--
+    排行榜面板放在 .board 之外：
+    1. .board 有 touch-action: none，面板留在里面会影响触控滚动；
+    2. 全屏固定弹窗可以盖住棋盘与虚拟方向键，避免弹窗打开时误转向。
+  -->
+  <div id="leaderboard" class="overlay leaderboard is-hidden" tabindex="-1" data-ignore-keys>
+    <div class="leaderboard-card" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title">
+      <p id="leaderboard-title" class="overlay-title">排行榜 TOP 10</p>
+
+      <!-- 本局进入前 10 名时显示，用于填写昵称 -->
+      <form id="record-form" class="record-form" hidden>
+        <label class="record-label" for="record-name">
+          本局得分 <strong id="record-score">0</strong>，留个昵称再上榜：
+        </label>
+        <input id="record-name" class="record-input" type="text" maxlength="10" placeholder="玩家" autocomplete="off">
+        <button class="button button--small" type="submit">保存</button>
+        <button id="record-skip" class="button button--ghost button--small" type="button">跳过</button>
+      </form>
+
+      <!-- 保存失败（存储不可用、配额不足等）时显示，避免界面看起来已经保存 -->
+      <p id="leaderboard-error" class="leaderboard-error" role="alert" hidden></p>
+
+      <ol id="leaderboard-list" class="leaderboard-list"></ol>
+      <p id="leaderboard-empty" class="overlay-message">还没有记录，先玩一局吧</p>
+
+      <div class="leaderboard-actions">
+        <button id="leaderboard-clear" class="button button--ghost button--small" type="button">清空记录</button>
+        <button id="leaderboard-close" class="button button--small" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
 
   <!--
     脚本加载顺序很重要：被依赖的文件必须先加载。
@@ -143,8 +192,10 @@
   <script src="js/features/map-size.js"></script>
   <script src="js/features/difficulty.js"></script>
   <script src="js/features/best-score.js"></script>
+  <script src="js/features/leaderboard.js"></script>
   <script src="js/features/effects.js"></script>
   <script src="js/features/theme.js"></script>
+  <script src="js/features/sound.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

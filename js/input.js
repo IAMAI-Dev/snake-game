@@ -34,6 +34,14 @@ function bindKeyboard({ onDirection, onConfirm, onPause }) {
   const clearHeldKeys = () => heldKeys.clear();
 
   window.addEventListener('keydown', (event) => {
+    // 焦点在带 data-ignore-keys 的面板内（例如填写排行榜昵称），或该面板正打开时，
+    // 都不当作游戏操作；否则面板打开后按 P 会让游戏在面板背后继续跑。
+    const openPanel = document.querySelector('[data-ignore-keys]:not(.is-hidden)');
+    if (openPanel) return;
+    if (event.target && typeof event.target.closest === 'function' && event.target.closest('[data-ignore-keys]')) {
+      return;
+    }
+
     // 下拉框保留原生方向键和确认键，WASD 仍交给游戏。
     if (event.target instanceof HTMLSelectElement &&
       (event.code.startsWith('Arrow') || CONFIRM_KEYS.includes(event.code))) return;
