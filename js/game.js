@@ -33,8 +33,8 @@ const GAME_STATUS = Object.freeze({
 
 // 食物类型：普通食物与高分食物（金苹果），分值不同
 const FOOD_TYPE = Object.freeze({
-  NORMAL: 'normal', // 普通食物，吃掉得 CONFIG.scorePerFood 分
-  BONUS: 'bonus', // 高分食物，吃掉得 CONFIG.bonusFoodScore 分，限时消失
+  NORMAL: 'normal', // 普通食物，吃掉得当前难度的 scorePerFood 分
+  BONUS: 'bonus', // 高分食物，吃掉得当前难度的 bonusFoodScore 分，限时消失
   SPEED: 'speed', // 特殊果实：吃掉后本局移动速度加快
   SHRINK: 'shrink', // 特殊果实：吃掉后蛇身缩短 1 节
 });
@@ -249,7 +249,12 @@ class SnakeGame {
         this.snake.pop();
       }
       this.applySpecialFood(special);
-      this.events.emit('eat', { ...this.getState(), foodType: special.type, foodScore: special.score });
+      this.events.emit('eat', {
+        ...this.getState(),
+        foodType: special.type,
+        foodScore: special.score,
+        foodRewardPoints: special.rewardPoints,
+      });
       return true;
     }
 
@@ -283,7 +288,12 @@ class SnakeGame {
       this.trySpawnSpecialFood();
     }
 
-    this.events.emit('eat', { ...this.getState(), foodType: foodEaten.type, foodScore: foodEaten.score });
+    this.events.emit('eat', {
+      ...this.getState(),
+      foodType: foodEaten.type,
+      foodScore: foodEaten.score,
+      foodRewardPoints: foodEaten.rewardPoints,
+    });
 
     // 地图已被蛇占满，无处放置食物，视为胜利
     if (this.food === null) {
@@ -451,33 +461,43 @@ class SnakeGame {
 
   /**
    * 生成普通食物
-   * @returns {{x: number, y: number, type: string, score: number} | null} 没有空格子时返回 null
+   * @returns {{x: number, y: number, type: string, score: number, rewardPoints: number} | null} 没有空格子时返回 null
    */
   spawnFood() {
     const cell = this.pickFreeCell();
     if (cell === null) return null;
-    return { ...cell, type: FOOD_TYPE.NORMAL, score: this.config.scorePerFood };
+    return {
+      ...cell,
+      type: FOOD_TYPE.NORMAL,
+      score: this.config.scorePerFood,
+      rewardPoints: this.config.rewardPointsPerFood,
+    };
   }
 
   /**
    * 生成高分食物（金苹果）
-   * @returns {{x: number, y: number, type: string, score: number} | null} 没有空格子时返回 null
+   * @returns {{x: number, y: number, type: string, score: number, rewardPoints: number} | null} 没有空格子时返回 null
    */
   spawnBonusFood() {
     const cell = this.pickFreeCell();
     if (cell === null) return null;
-    return { ...cell, type: FOOD_TYPE.BONUS, score: this.config.bonusFoodScore };
+    return {
+      ...cell,
+      type: FOOD_TYPE.BONUS,
+      score: this.config.bonusFoodScore,
+      rewardPoints: this.config.rewardPointsPerBonusFood,
+    };
   }
 
   /**
    * 生成特殊果实：加速果实或缩短果实，场上最多同时 1 个
-   * @returns {{x: number, y: number, type: string, score: number} | null}
+   * @returns {{x: number, y: number, type: string, score: number, rewardPoints: number} | null}
    */
   spawnSpecialFood() {
     const cell = this.pickFreeCell();
     if (cell === null) return null;
     const type = Math.random() < 0.5 ? FOOD_TYPE.SPEED : FOOD_TYPE.SHRINK;
-    return { ...cell, type, score: 0 };
+    return { ...cell, type, score: 0, rewardPoints: 0 };
   }
 
   /** 特殊果实被吃掉后，吃普通苹果时按概率补充下一个 */

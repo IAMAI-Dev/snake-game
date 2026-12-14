@@ -470,7 +470,94 @@ describe('食物、金苹果与特殊果实', () => {
 });
 
 // ============================================================================
-// 5. 碰撞检测、穿墙模式与钻石苹果保护
+// 5. 难度计分与奖励积分
+// ============================================================================
+
+describe('难度计分与奖励积分', () => {
+  test('四档难度预设分值递增，默认配置使用中等难度分值', () => {
+    const rt = createRuntime();
+    const difficulties = ['low', 'medium', 'high', 'hell'];
+
+    assert.deepEqual(
+      difficulties.map((key) => rt.DIFFICULTY_PRESETS[key].scorePerFood),
+      [10, 15, 20, 30],
+    );
+    assert.deepEqual(
+      difficulties.map((key) => rt.DIFFICULTY_PRESETS[key].bonusFoodScore),
+      [50, 75, 100, 150],
+    );
+    assert.equal(rt.CONFIG.scorePerFood, rt.DIFFICULTY_PRESETS.medium.scorePerFood);
+    assert.equal(rt.CONFIG.bonusFoodScore, rt.DIFFICULTY_PRESETS.medium.bonusFoodScore);
+    assert.equal(rt.CONFIG.rewardPointsPerFood, 10);
+    assert.equal(rt.CONFIG.rewardPointsPerBonusFood, 50);
+  });
+
+  test('生成食物时按当前配置写入分值与固定奖励积分', () => {
+    const rt = createRuntime();
+    const config = makeConfig(rt, {
+      scorePerFood: 30,
+      bonusFoodScore: 150,
+      rewardPointsPerFood: 10,
+      rewardPointsPerBonusFood: 50,
+    });
+    const game = new rt.SnakeGame(config, new rt.EventBus());
+
+    const food = game.spawnFood();
+    assert.ok(food !== null);
+    assert.equal(food.score, 30);
+    assert.equal(food.rewardPoints, 10);
+
+    const bonus = game.spawnBonusFood();
+    assert.ok(bonus !== null);
+    assert.equal(bonus.score, 150);
+    assert.equal(bonus.rewardPoints, 50);
+
+    const special = game.spawnSpecialFood();
+    assert.ok(special !== null);
+    assert.equal(special.score, 0);
+    assert.equal(special.rewardPoints, 0);
+  });
+
+  test('吃普通食物与金苹果时透传固定奖励积分，特殊果实为 0', () => {
+    const rt = createRuntime();
+    const events = new rt.EventBus();
+    const eatPayloads = [];
+    events.on('eat', (payload) => eatPayloads.push(payload));
+
+    const game = new rt.SnakeGame(makeConfig(rt), events);
+    game.food = {
+      x: 11,
+      y: 10,
+      type: rt.FOOD_TYPE.NORMAL,
+      score: 15,
+      rewardPoints: 10,
+    };
+    game.start();
+    game.update();
+
+    assert.equal(game.score, 15);
+    assert.equal(eatPayloads[0].foodRewardPoints, 10);
+
+    // 下一步吃到金苹果，分数按金苹果分值累加，奖励积分仍固定为 50
+    game.food = { x: 0, y: 0, type: rt.FOOD_TYPE.NORMAL, score: 15, rewardPoints: 10 };
+    game.bonusFood = { x: 12, y: 10, type: rt.FOOD_TYPE.BONUS, score: 75, rewardPoints: 50 };
+    game.bonusFoodTicksLeft = 10;
+    game.update();
+
+    assert.equal(game.score, 90);
+    assert.equal(eatPayloads[1].foodRewardPoints, 50);
+
+    // 特殊果实不加分、不加积分
+    game.food = { x: 0, y: 0, type: rt.FOOD_TYPE.NORMAL, score: 15, rewardPoints: 10 };
+    game.specialFood = { x: 13, y: 10, type: rt.FOOD_TYPE.SPEED, score: 0, rewardPoints: 0 };
+    game.update();
+
+    assert.equal(eatPayloads[2].foodRewardPoints, 0);
+  });
+});
+
+// ============================================================================
+// 6. 碰撞检测、穿墙模式与钻石苹果保护
 // ============================================================================
 
 describe('碰撞检测、穿墙与钻石苹果保护', () => {
@@ -638,7 +725,7 @@ describe('碰撞检测、穿墙与钻石苹果保护', () => {
 });
 
 // ============================================================================
-// 6. 生成合法性与动效边界回归
+// 7. 生成合法性与动效边界回归
 // ============================================================================
 
 describe('生成合法性与动效边界回归', () => {
@@ -750,7 +837,7 @@ describe('生成合法性与动效边界回归', () => {
 });
 
 // ============================================================================
-// 7. 项目架构与 AGENTS.md 硬性规范静态检查
+// 8. 项目架构与 AGENTS.md 硬性规范静态检查
 // ============================================================================
 
 describe('项目架构与硬性规范静态检查', () => {

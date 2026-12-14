@@ -211,8 +211,12 @@ function setupRewards(events, renderer, showRewardSkins) {
     clearTimeout(noticeTimer);
     notice.hidden = true;
   });
-  events.on('eat', ({ score }) => {
-    pendingPoints += Math.max(0, score - lastScore);
+  events.on('eat', ({ score, foodRewardPoints }) => {
+    // 新版本食物自带 rewardPoints，积分不随难度分值膨胀；旧食物对象回退到分数差
+    const earned = Number.isFinite(foodRewardPoints)
+      ? foodRewardPoints
+      : score - lastScore;
+    pendingPoints += Math.max(0, earned);
     lastScore = score;
     updateProgress();
   });

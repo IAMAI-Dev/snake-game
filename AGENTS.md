@@ -35,12 +35,12 @@
 
 - **坐标**以格子为单位，左上角 `(0, 0)`，`x` 向右、`y` 向下。
 - **蛇身** `game.snake` 是数组，下标 `0` 为蛇头。
-- **食物** `game.food` 是场上唯一的普通食物，对象形如 `{ x, y, type, score }`（`type` 取值见 `FOOD_TYPE`）。**分值一律取 `food.score`，不要再写 `CONFIG.scorePerFood`**，否则新增食物类型时会被漏掉。高分食物是独立字段 `game.bonusFood`（没有时为 `null`），剩余存活步数在 `game.bonusFoodTicksLeft`，场上最多同时 1 个；`reset()` 会把两者一起清空。
+- **食物** `game.food` 是场上唯一的普通食物，对象形如 `{ x, y, type, score, rewardPoints }`（`type` 取值见 `FOOD_TYPE`）。**分值一律取 `food.score`，跨局积分一律取 `food.rewardPoints`，不要再写 `CONFIG.scorePerFood` / `CONFIG.rewardPointsPerFood`**，否则新增食物类型时会被漏掉。高分食物是独立字段 `game.bonusFood`（没有时为 `null`），剩余存活步数在 `game.bonusFoodTicksLeft`，场上最多同时 1 个；`reset()` 会把两者一起清空。
 - **状态** 只有三种：`GAME_STATUS.READY` / `RUNNING` / `OVER`。新增状态（如暂停 `PAUSED`）时，在 `GAME_STATUS` 中添加，并检查 `start()`、`update()`、`setDirection()` 的判断。
 - **事件**（payload 均为 `game.getState()`）：
   - `reset`：重置完成
   - `start`：开始游戏
-  - `eat`：吃到食物（分数已更新），额外字段 `foodType`：`'normal' | 'bonus'`
+  - `eat`：吃到食物（分数已更新），额外字段 `foodType`（`'normal' | 'bonus' | 'speed' | 'shrink'`）、`foodScore`、`foodRewardPoints`
   - `gameover`：游戏结束，额外字段 `reason`：`'wall' | 'self' | 'win'`
   新增事件请在 `js/events.js` 顶部注释中登记。
 - **配置**：`CONFIG.tickInterval` 每帧读取，修改即生效；修改 `gridCols` / `gridRows` / `cellSize` 后需调用 `game.reset()` 与 `renderer.resize()`。

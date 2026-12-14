@@ -10,8 +10,8 @@
  * 设置区的切换按钮由 js/features/map-size.js 根据这份配置自动生成，
  * 以后想增加“超大”等尺寸，只需在 MAP_SIZE_PRESETS 里补一项。
  *
- * 难度预设：低等 / 中等 / 高等。分别控制速度、是否穿墙、是否出现障碍物，
- * 切换按钮由 js/features/difficulty.js 生成，以后要加“地狱”难度只需补一项。
+ * 难度预设：低等 / 中等 / 高等 / 地狱。分别控制速度、是否穿墙、是否出现障碍物和苹果分值，
+ * 切换按钮由 js/features/difficulty.js 生成，以后要新增难度只需补一项。
  */
 const MAP_SIZE_PRESETS = Object.freeze({
   small: { label: '小', gridCols: 16, gridRows: 16 },
@@ -20,7 +20,8 @@ const MAP_SIZE_PRESETS = Object.freeze({
 });
 
 // 低等：速度最慢、可穿墙、无障碍物；中等：撞墙即死、无障碍物；
-// 高等：中等速度 + 障碍物；地狱：额外移动障碍物，并出现加速 / 缩短果实
+// 高等：中等速度 + 障碍物；地狱：额外移动障碍物，并出现加速 / 缩短果实。
+// 分值也按难度递增：普通苹果 10 / 15 / 20 / 30，金苹果为普通苹果的 5 倍。
 const DIFFICULTY_PRESETS = Object.freeze({
   low: {
     label: '低等',
@@ -29,6 +30,8 @@ const DIFFICULTY_PRESETS = Object.freeze({
     obstaclesEnabled: false,
     moveObstaclesOnEat: false,
     specialFoodEnabled: false,
+    scorePerFood: 10,
+    bonusFoodScore: 50,
   },
   medium: {
     label: '中等',
@@ -37,6 +40,8 @@ const DIFFICULTY_PRESETS = Object.freeze({
     obstaclesEnabled: false,
     moveObstaclesOnEat: false,
     specialFoodEnabled: false,
+    scorePerFood: 15,
+    bonusFoodScore: 75,
   },
   high: {
     label: '高等',
@@ -45,6 +50,8 @@ const DIFFICULTY_PRESETS = Object.freeze({
     obstaclesEnabled: true,
     moveObstaclesOnEat: false,
     specialFoodEnabled: false,
+    scorePerFood: 20,
+    bonusFoodScore: 100,
   },
   hell: {
     label: '地狱',
@@ -53,6 +60,8 @@ const DIFFICULTY_PRESETS = Object.freeze({
     obstaclesEnabled: true,
     moveObstaclesOnEat: true,
     specialFoodEnabled: true,
+    scorePerFood: 30,
+    bonusFoodScore: 150,
   },
 });
 
@@ -80,13 +89,17 @@ const CONFIG = {
   initialLength: 3,
   initialDirection: 'right',
 
-  // 吃到一个食物获得的分数
-  scorePerFood: 10,
+  // 吃到一个普通食物获得的分数（按当前难度从预设读取）
+  scorePerFood: DIFFICULTY_PRESETS.medium.scorePerFood,
 
   // ---------- 高分食物（金苹果） ----------
 
-  // 吃到金苹果一次性获得的分数（约为普通食物的 5 倍）
-  bonusFoodScore: 50,
+  // 吃到金苹果一次性获得的分数（约为普通食物的 5 倍，按当前难度从预设读取）
+  bonusFoodScore: DIFFICULTY_PRESETS.medium.bonusFoodScore,
+
+  // 普通食物 / 金苹果固定增加的跨局积分；不随难度变化，避免高难度让商店经济膨胀
+  rewardPointsPerFood: 10,
+  rewardPointsPerBonusFood: 50,
 
   // 每吃够多少个普通食物，就尝试放出一个金苹果
   bonusFoodEvery: 5,
