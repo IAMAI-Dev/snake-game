@@ -4,16 +4,16 @@
    因此后续实现“多主题”时，只需新增一组变量覆盖即可。
    ========================================================================== */
 :root {
-  --color-bg: #f4f5f7;
-  --color-surface: #ffffff;
-  --color-text: #1f2328;
-  --color-muted: #8b929a;
-  --color-accent: #2f9e72;
+  --color-bg: #e8edf3;
+  --color-surface: #f8fafc;
+  --color-text: #182a32;
+  --color-muted: #53667b;
+  --color-accent: #087f70;
 
   /* 游戏画布配色 */
-  --color-board: #f7f8fa;
-  --color-grid: #eceef1;
-  --color-board-border: #e3e6ea;
+  --color-board: #eff4f3;
+  --color-grid: #e1ebe8;
+  --color-board-border: #d4dfe6;
   --color-snake: #3fb68b;
   --color-snake-head: #2a8f6a;
   --color-food: #ef5a5a;
@@ -64,10 +64,20 @@
   --color-effect-boost: #3fb68b;
   --color-float-stroke: rgba(255, 255, 255, 0.92);
 
+  --display: #1d333f;
+  --display-line: #47616c;
+  --display-label: #c1d3dc;
+  --display-score: #71f2cb;
+  --display-best: #ffd48a;
+  --rim: #30434e;
+  --button-ink: #ffffff;
+  --button-edge: #09594e;
+  --key-edge: #bdcbd6;
+  --highlight: rgba(255, 255, 255, 0.8);
   --scrim: rgba(12, 26, 40, 0.48);
-  --radius-lg: 16px;
+  --radius-lg: 26px;
   --radius-md: 10px;
-  --shadow: 0 10px 30px rgba(31, 35, 40, 0.08);
+  --shadow: inset 0 2px var(--highlight), 0 5px var(--key-edge), 0 20px 48px rgba(19, 43, 59, 0.14);
   --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
     "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
 }
@@ -89,7 +99,8 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: var(--color-bg);
+  background: radial-gradient(ellipse at 25% 0%, var(--highlight), transparent 65%),
+    radial-gradient(var(--color-board-border) 1px, transparent 1px) 0 0 / 18px 18px var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-family);
 }
@@ -131,6 +142,8 @@ body {
   min-height: 0;
   padding: 22px;
   background: var(--color-surface);
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  backdrop-filter: blur(18px);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
 }
@@ -157,6 +170,11 @@ body {
   font-size: 23px;
   font-weight: 900;
   letter-spacing: 2px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: 'Arial Black', 'Segoe UI', sans-serif;
+  font-style: italic;
 }
 
 #drawer-close {
@@ -187,7 +205,6 @@ body {
   padding: 0 14px;
   border: 1px solid var(--color-board-border);
   border-radius: var(--radius-md);
-  background: var(--color-board);
   color: var(--color-text);
   font: 600 14px var(--font-family);
   cursor: pointer;
@@ -200,7 +217,7 @@ body {
 
 .control.active {
   background: var(--color-accent);
-  color: var(--color-surface);
+  color: var(--button-ink);
 }
 
 .scoreboard {
@@ -208,23 +225,31 @@ body {
   justify-content: center;
   flex: 1;
   gap: 16px;
+  max-width: 280px;
+  margin-inline: auto;
+  padding: 8px;
+  border-radius: 13px;
+  background: var(--display);
+  box-shadow: inset 0 3px 6px var(--scrim), 0 2px var(--highlight);
 }
 
 .scoreboard > div {
   display: grid;
   justify-items: center;
   gap: 2px;
-  min-width: 5em;
+  min-width: 0;
+  flex: 1;
 }
 
 .scoreboard-label {
   font-size: 12px;
-  color: var(--color-muted);
+  color: var(--display-label);
 }
 
 .scoreboard-value {
   font: 700 24px/1 Consolas, monospace;
-  color: var(--color-accent);
+  color: var(--display-score);
+  letter-spacing: 0.04em;
 }
 
 .settings {
@@ -240,6 +265,9 @@ body {
 .skin-picker legend {
   margin: 14px 0 0;
   font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: 0.04em;
 }
 
 .instructions {
@@ -264,14 +292,17 @@ body {
 .skin-picker legend {
   padding: 0;
   margin-bottom: 8px;
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .skin-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+
+/* 未解锁奖励皮肤时，四个选项排成两行。 */
+.skin-options:not(:has(.skin-choice:nth-child(n+5):not([hidden]))) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .skin-choice {
@@ -336,7 +367,7 @@ body {
   gap: 6px 12px;
   padding: 10px 12px;
   background: var(--color-reward-green);
-  color: var(--color-surface);
+  color: var(--color-snake-eye);
   cursor: pointer;
 }
 
@@ -458,14 +489,14 @@ body {
 }
 
 .reward-name {
-  color: var(--color-reward-green);
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 700;
 }
 
 .reward-price,
 .reward-description {
-  color: var(--color-diamond-ink);
+  color: var(--color-muted);
   font-size: 12px;
 }
 
@@ -476,7 +507,7 @@ body {
   border: 1px solid transparent;
   border-radius: 5px;
   background: var(--color-reward-green);
-  color: var(--color-surface);
+  color: var(--color-snake-eye);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -497,7 +528,7 @@ body {
 
 .reward-message {
   margin: 8px 0 0;
-  color: var(--color-reward-green);
+  color: var(--color-text);
   font-size: 13px;
 }
 
@@ -512,13 +543,14 @@ body {
 
 .board {
   position: relative;
-  width: 100cqmin;
   aspect-ratio: 1;
-  border: 1px solid var(--color-board-border);
-  border-radius: var(--radius-md);
   overflow: hidden;
   line-height: 0;
   touch-action: none;
+  width: calc(100cqmin - 18px);
+  box-shadow: 0 0 0 8px var(--rim), 0 0 0 9px var(--key-edge), 0 11px 1px var(--highlight);
+  border: 0;
+  border-radius: 8px;
 }
 
 .board-canvas {
@@ -634,10 +666,10 @@ body {
 .wallpaper-control select,
 .settings-select {
   min-width: 110px;
-  padding: 6px 8px;
+  padding: 8px 10px;
   border: 1px solid var(--color-board-border);
   border-radius: 10px;
-  background-color: var(--color-bg);
+  background-color: var(--color-board);
   color: var(--color-text);
   font-family: inherit;
   font-size: 13px;
@@ -656,13 +688,16 @@ body {
   outline-offset: 1px;
 }
 
-/* 音效开关：勾选色跟随主题强调色，焦点样式与下拉框保持一致 */
+/* 音效开关使用原生复选框保留键盘操作。 */
 .settings-checkbox {
-  width: 20px;
-  height: 20px;
   margin: 0;
-  accent-color: var(--color-accent);
   cursor: pointer;
+  appearance: none;
+  width: 40px;
+  height: 24px;
+  border-radius: 20px;
+  background: var(--color-muted);
+  padding: 3px;
 }
 
 .settings-checkbox:focus-visible {
@@ -821,11 +856,6 @@ body {
     gap: 6px;
   }
 
-  .scoreboard > div {
-    min-width: 0;
-    flex: 1;
-  }
-
   .scoreboard-label {
     font-size: 11px;
   }
@@ -835,11 +865,21 @@ body {
   }
 }
 
+@media (width < 900px) and (orientation: portrait) {
+  .app {
+    height: min(100%, 100vw + 354px);
+  }
+}
+
 @media (width < 900px) and (orientation: landscape) and (max-height: 540px) {
   .app {
     grid-template-columns: minmax(0, 720px);
   }
+}
 
+/* 横屏手机可能宽于 900px，保留侧栏的同时把方向键放到棋盘右边。 */
+@media (width < 900px) and (orientation: landscape) and (max-height: 540px),
+  (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
   .stage {
     grid-template: 'hud hud' auto 'board pad' minmax(0, 1fr) / minmax(0, 1fr) auto;
     gap: 8px;
@@ -860,15 +900,17 @@ body {
 /* 菜单卡片中的操作按钮组：窄屏时自动换行，避免两个按钮互相挤压 */
 .overlay-actions {
   display: flex;
+  align-items: center;
+  flex-direction: column;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 12px;
+  margin-top: 8px;
 }
 
 /* 结束遮罩上的“未进榜”说明：由排行榜模块按本局分数与门槛填写 */
 .leaderboard-hint {
-  margin: -8px 0 14px;
+  margin: 0 0 12px;
   font-size: 13px;
   line-height: 1.5;
   color: var(--color-muted);
@@ -917,14 +959,12 @@ body {
   }
 }
 
-/* 面板标题：.overlay-title 被主菜单放大到 2.5rem，这里收回正常字号，避免折行 */
 #leaderboard-title {
   font-size: 20px;
   margin-bottom: 4px;
   color: var(--color-text);
 }
 
-/* 空态提示：.overlay-message 被主菜单改成红色加粗，这里恢复成次要说明文字 */
 #leaderboard-empty {
   margin-bottom: 4px;
   color: var(--color-muted);
@@ -1091,4 +1131,255 @@ body {
   .scoreboard-value.is-bonus-pop {
     animation: none;
   }
+}
+
+/* 掌机面板与凹入式显示窗 */
+.brand span {
+  width: 8px;
+  height: 8px;
+  margin: 12px 20px 0 0;
+  border-radius: 2px;
+  color: var(--color-accent);
+  background: currentColor;
+  box-shadow: 9px 0, 9px -9px, 9px -18px, 18px -18px, 18px 0 var(--color-food);
+}
+
+.sidebar-heading {
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--color-board-border);
+}
+
+.settings > h2::before,
+.skin-picker legend::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 0.9em;
+  margin-right: 8px;
+  border-radius: 3px;
+  vertical-align: -0.05em;
+  background: var(--color-accent);
+}
+
+.settings-checkbox::after {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+
+.settings-checkbox:checked {
+  background: var(--color-accent);
+}
+
+.settings-checkbox:checked::after {
+  transform: translateX(16px);
+}
+
+.panel-icon {
+  display: inline-block;
+  width: 15px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  margin-right: 7px;
+  vertical-align: -2px;
+}
+
+.panel-icon::before {
+  content: '';
+  display: block;
+  width: 3px;
+  height: 100%;
+  background: currentColor;
+}
+
+#sidebar-toggle[aria-expanded="true"] {
+  color: var(--color-accent);
+  background: var(--color-skin-highlight);
+}
+
+.scoreboard > div + div {
+  border-left: 1px solid var(--display-line);
+}
+
+#best-score { color: var(--display-best); }
+
+.control,
+.touch-pad-button {
+  background: linear-gradient(var(--color-surface), var(--color-board));
+  box-shadow: 0 3px var(--key-edge), 0 5px 7px var(--color-board-border);
+}
+
+.button:not(.button--ghost) {
+  box-shadow: 0 4px var(--button-edge);
+  color: var(--button-ink);
+}
+
+.control:enabled:hover,
+.button:hover,
+.touch-pad-button:hover {
+  border-color: var(--color-accent);
+  filter: brightness(1.04);
+}
+
+.control:enabled:active,
+.button:enabled:active,
+.touch-pad-button:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 2px 4px var(--key-edge);
+}
+
+/* 暂停和结算时保留真实棋盘，玩家可以回看路线。 */
+#overlay:not(.intro) {
+  background: var(--scrim);
+}
+
+#overlay:not(.intro) .menu-card {
+  width: min(94%, 360px);
+  padding: clamp(10px, 5cqmin, 28px);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+}
+
+#overlay:not(.intro) .snake-art {
+  display: none;
+}
+
+#overlay.intro {
+  background-image: linear-gradient(var(--color-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+  background-size: 5% 5%;
+}
+
+.menu-card {
+  background: radial-gradient(closest-side, var(--color-board) 50%, transparent);
+}
+
+#start-button::before {
+  content: '';
+  display: inline-block;
+  border: 0.36em solid transparent;
+  border-left: 0.55em solid currentColor;
+}
+
+kbd {
+  padding: 2px 5px;
+  border: 1px solid var(--color-board-border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  color: var(--color-text);
+  font: 600 12px var(--font-family);
+}
+
+@media (max-width: 480px) {
+  .scoreboard {
+    gap: 0;
+    padding: 6px 2px;
+  }
+
+  .scoreboard-value {
+    letter-spacing: 0;
+  }
+
+  .panel-icon { display: none; }
+}
+
+@media (max-width: 359px) {
+  .scoreboard-value { font-size: 12px; }
+  .header { gap: 3px; }
+  .header .control { padding: 0 4px; }
+}
+
+/* 开始页的蛇身由同一节方块沿网格延伸，眼睛和苹果使用棋盘配色。 */
+.snake-art {
+  position: relative;
+  font-size: clamp(12px, 4.8cqmin, 29px);
+  width: 7.9em;
+  height: 3.2em;
+  margin: 0 auto 1em;
+}
+
+.snake-art::before {
+  content: '';
+  position: absolute;
+  top: 2em;
+  left: 0;
+  width: 0.94em;
+  height: 0.94em;
+  border-radius: 28%;
+  color: var(--color-snake);
+  background: currentColor;
+  box-shadow: 1em 0, 2em 0, 2em -1em, 2em -2em, 3em -2em;
+}
+
+.snake-art i {
+  position: absolute;
+  left: 4em;
+  top: 0;
+  width: 1.45em;
+  height: 1.36em;
+  border-radius: 32% 45% 45% 32%;
+  background: var(--color-snake-head);
+  box-shadow: inset 0 -0.13em var(--scrim);
+}
+
+.snake-art i::before,
+.snake-art i::after {
+  content: '';
+  position: absolute;
+  right: 0.25em;
+  top: 0.2em;
+  width: 0.32em;
+  height: 0.36em;
+  border-radius: 50%;
+  background: var(--color-snake-eye);
+  box-shadow: 0 0.54em var(--color-snake-eye);
+}
+
+.snake-art i::after {
+  width: 0.18em;
+  height: 0.2em;
+  top: 0.28em;
+  background: var(--color-snake-pupil);
+  box-shadow: 0 0.54em var(--color-snake-pupil);
+}
+
+.snake-art b {
+  position: absolute;
+  right: 0;
+  top: 0.23em;
+  width: 1.02em;
+  height: 0.96em;
+  border-radius: 45% 45% 55% 55%;
+  background: var(--color-food);
+  box-shadow: inset 0.08em -0.12em rgba(120, 12, 24, 0.2);
+}
+
+.snake-art b::before,
+.snake-art b::after {
+  content: '';
+  position: absolute;
+  top: -0.32em;
+  left: 0.5em;
+  width: 0.42em;
+  height: 0.31em;
+  background: var(--color-food-leaf);
+  border-radius: 100% 0;
+}
+
+.snake-art b::after {
+  top: 0.16em;
+  left: 0.19em;
+  width: 0.16em;
+  height: 0.23em;
+  border-radius: 50%;
+  background: var(--highlight);
+}
+
+@container (max-height: 310px) {
+  .snake-art { display: none; }
+  .overlay-actions { gap: 6px; }
 }
