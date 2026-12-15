@@ -2,17 +2,38 @@
 <html lang="zh-CN" data-wallpaper="plain">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>贪吃蛇 Snake</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/theme.css">
 </head>
 <body>
   <main class="app">
-    <!-- 顶部：标题与得分 -->
-    <header class="header">
-      <h1 class="title">Snake</h1>
-      <div class="header-controls">
+    <aside id="sidebar" class="sidebar" aria-label="设置">
+      <div class="sidebar-heading">
+        <strong class="brand"><span aria-hidden="true"></span>SNAKE</strong>
+        <button type="button" id="drawer-close" class="control" aria-label="关闭设置">×</button>
+      </div>
+      <section id="settings" class="settings" aria-label="游戏设置" hidden>
+        <h2>游戏设置</h2>
+        <div class="settings-group">
+          <label class="settings-label" for="map-size-select">地图尺寸</label>
+          <select id="map-size-select" class="settings-select"></select>
+        </div>
+        <div class="settings-group">
+          <label class="settings-label" for="difficulty-select">难度</label>
+          <select id="difficulty-select" class="settings-select"></select>
+        </div>
+        <h2>外观与声音</h2>
+        <div class="settings-group">
+          <label class="settings-label" for="theme-select">主题</label>
+          <select id="theme-select" class="settings-select"></select>
+        </div>
+        <div class="settings-group">
+          <label class="settings-label" for="sound-toggle">音效</label>
+          <input id="sound-toggle" class="settings-checkbox" type="checkbox" checked>
+        </div>
+
         <label class="wallpaper-control">
           <span>壁纸</span>
           <select id="wallpaper">
@@ -21,126 +42,110 @@
             <option value="starlight" data-reward="starlight" disabled>星夜</option>
           </select>
         </label>
+
+        <fieldset class="skin-picker" id="skin-picker">
+          <legend>蛇的皮肤</legend>
+          <div class="skin-options">
+            <button class="skin-choice" type="button" data-skin="classic" aria-pressed="true">
+              <canvas class="skin-preview" aria-hidden="true"></canvas>
+              <span>经典</span>
+            </button>
+            <button class="skin-choice" type="button" data-skin="neon" aria-pressed="false">
+              <canvas class="skin-preview" aria-hidden="true"></canvas>
+              <span>霓虹</span>
+            </button>
+            <button class="skin-choice" type="button" data-skin="bamboo" aria-pressed="false">
+              <canvas class="skin-preview" aria-hidden="true"></canvas>
+              <span>竹节</span>
+            </button>
+            <button class="skin-choice" type="button" data-skin="pixel" aria-pressed="false">
+              <canvas class="skin-preview" aria-hidden="true"></canvas>
+              <span>像素</span>
+            </button>
+          </div>
+        </fieldset>
+
+        <details class="reward-shop" id="reward-shop">
+          <summary>
+            <span class="reward-shop-title">奖励兑换</span>
+            <span class="reward-wallet">
+              <span>可用积分 <strong id="reward-points">0</strong></span>
+              <span>钻石苹果 <strong id="diamond-apple-count">0</strong></span>
+            </span>
+          </summary>
+          <div class="reward-content">
+            <ul class="reward-list"></ul>
+            <p class="reward-message" id="reward-message" role="status" hidden></p>
+          </div>
+        </details>
+        <template id="reward-card-template">
+          <li class="reward-card">
+            <div class="reward-art" aria-hidden="true"></div>
+            <h2 class="reward-name"></h2>
+            <p class="reward-price"></p>
+            <p class="reward-description" hidden></p>
+            <button class="reward-button" type="button"></button>
+          </li>
+        </template>
+        <details class="instructions">
+          <summary>游戏规则</summary>
+          <p>吃掉苹果，身体就会变长。低等可以穿墙，中等撞墙结束，高等增加障碍物。地狱难度下障碍物会移动，还会出现加速和缩短果实。</p>
+          <p>按难度从低到高，普通苹果分别加 10、15、20、30 分，金苹果加 50、75、100、150 分。特殊果实不加分。</p>
+        </details>
+      </section>
+    </aside>
+    <div id="drawer-backdrop" hidden></div>
+
+    <div class="stage">
+      <header class="header">
+        <button id="sidebar-toggle" class="control" type="button" aria-controls="sidebar" aria-expanded="false">
+          <span class="panel-icon" aria-hidden="true"></span>设置
+        </button>
         <div class="scoreboard">
-          <span class="scoreboard-label">本局得分</span>
-          <span id="score" class="scoreboard-value">0</span>
-          <span class="scoreboard-label">最高分</span>
-          <span id="best-score" class="scoreboard-value">0</span>
+          <div><span class="scoreboard-label">本局得分</span><span id="score" class="scoreboard-value">0</span></div>
+          <div><span class="scoreboard-label">最高分</span><span id="best-score" class="scoreboard-value">0</span></div>
         </div>
-        <!-- 新增：通用暂停/继续按钮（初始不可用，游戏开始后激活） -->
-        <button id="pause-button" class="pause-button" type="button" disabled>暂停</button>
-      </div>
-    </header>
+        <button id="leaderboard-button" class="control" type="button">排行榜</button>
+        <button id="pause-button" class="control pause-button" type="button" disabled>暂停</button>
+      </header>
 
-    <!-- 顶部工具栏：排行榜入口独立于设置区，设置区隐藏时也能打开 -->
-    <div class="toolbar">
-      <button id="leaderboard-button" class="button button--ghost button--small" type="button">排行榜</button>
-    </div>
+      <!-- 游戏区域：Canvas 画布 + HTML 遮罩层（开始 / 结束提示） -->
+      <div class="screen">
+        <div class="board">
+          <canvas id="game-canvas" class="board-canvas"></canvas>
+          <p class="wall-protection-notice" id="wall-protection-notice" role="status" hidden></p>
+          <div id="overlay" class="overlay">
+            <div class="menu-card">
+              <div class="snake-art" aria-hidden="true"><i></i><b></b></div>
+              <h1 id="overlay-title" class="overlay-title">贪吃蛇大作战</h1>
 
-    <!-- 设置区域：地图尺寸 / 难度 / 主题下拉框 + 蛇皮肤 + 奖励兑换
-         下拉框选项由 js/features/ 下对应脚本生成 -->
-    <section id="settings" class="settings" aria-label="游戏设置" hidden>
-      <div class="settings-group">
-        <label class="settings-label" for="map-size-select">地图尺寸</label>
-        <select id="map-size-select" class="settings-select"></select>
-      </div>
-      <div class="settings-group">
-        <label class="settings-label" for="difficulty-select">难度</label>
-        <select id="difficulty-select" class="settings-select"></select>
-      </div>
-      <div class="settings-group">
-        <label class="settings-label" for="theme-select">主题</label>
-        <select id="theme-select" class="settings-select"></select>
-      </div>
-      <div class="settings-group">
-        <label class="settings-label" for="sound-toggle">音效</label>
-        <input id="sound-toggle" class="settings-checkbox" type="checkbox" checked>
-      </div>
-
-      <fieldset class="skin-picker" id="skin-picker">
-        <legend>蛇的皮肤</legend>
-        <div class="skin-options">
-          <button class="skin-choice" type="button" data-skin="classic" aria-pressed="true">
-            <canvas class="skin-preview" aria-hidden="true"></canvas>
-            <span>经典</span>
-          </button>
-          <button class="skin-choice" type="button" data-skin="neon" aria-pressed="false">
-            <canvas class="skin-preview" aria-hidden="true"></canvas>
-            <span>霓虹</span>
-          </button>
-          <button class="skin-choice" type="button" data-skin="bamboo" aria-pressed="false">
-            <canvas class="skin-preview" aria-hidden="true"></canvas>
-            <span>竹节</span>
-          </button>
-          <button class="skin-choice" type="button" data-skin="pixel" aria-pressed="false">
-            <canvas class="skin-preview" aria-hidden="true"></canvas>
-            <span>像素</span>
-          </button>
-        </div>
-      </fieldset>
-
-      <details class="reward-shop" id="reward-shop">
-        <summary>
-          <span class="reward-shop-title">奖励兑换</span>
-          <span class="reward-wallet">
-            <span>可用积分 <strong id="reward-points">0</strong></span>
-            <span>钻石苹果 <strong id="diamond-apple-count">0</strong></span>
-          </span>
-        </summary>
-        <div class="reward-content">
-          <ul class="reward-list"></ul>
-          <p class="reward-message" id="reward-message" role="status" hidden></p>
-        </div>
-      </details>
-      <template id="reward-card-template">
-        <li class="reward-card">
-          <div class="reward-art" aria-hidden="true"></div>
-          <h2 class="reward-name"></h2>
-          <p class="reward-price"></p>
-          <p class="reward-description" hidden></p>
-          <button class="reward-button" type="button"></button>
-        </li>
-      </template>
-    </section>
-
-    <!-- 游戏区域：Canvas 画布 + HTML 遮罩层（开始 / 结束提示） -->
-    <div class="board">
-      <canvas id="game-canvas" class="board-canvas"></canvas>
-      <p class="wall-protection-notice" id="wall-protection-notice" role="status" hidden></p>
-      <div id="overlay" class="overlay">
-        <div class="menu-card">
-          <h1 id="overlay-title" class="overlay-title">贪吃蛇大作战</h1>
-
-          <div class="instructions">
-            <p><strong>🐍 游戏规则</strong></p>
-            <p>吃掉苹果，身体就会变长。</p>
-            <p>低等可穿墙，中等撞墙结束，高等有障碍物；地狱会移动障碍物，并出现加速 / 缩短果实。</p>
-            <p>普通苹果按难度 +10 / 15 / 20 / 30 分，金苹果 +50 / 75 / 100 / 150 分；特殊果实不加分。</p>
-          </div>
-
-          <p id="overlay-message" class="overlay-message">准备好刷新最高分了吗？</p>
-          <!-- 本局分数不够进榜时由 js/features/leaderboard.js 填入提示 -->
-          <p id="leaderboard-hint" class="leaderboard-hint" role="status" hidden></p>
-          <div class="overlay-actions">
-            <button id="start-button" class="button" type="button">开始游戏</button>
-            <!-- 游戏结束进入前 10 名时出现，点开排行榜弹窗填写昵称 -->
-            <button id="leaderboard-save-button" class="button button--ghost button--small" type="button" hidden>保存成绩到排行榜</button>
+              <p id="overlay-message" class="overlay-message">准备好刷新最高分了吗？</p>
+              <!-- 本局分数不够进榜时由 js/features/leaderboard.js 填入提示 -->
+              <p id="leaderboard-hint" class="leaderboard-hint" role="status" hidden></p>
+              <div class="overlay-actions">
+                <button id="start-button" class="button" type="button">开始游戏</button>
+                <!-- 游戏结束进入前 10 名时出现，点开排行榜弹窗填写昵称 -->
+                <button id="leaderboard-save-button" class="button button--ghost button--small" type="button" hidden>保存成绩到排行榜</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
+
+      <footer class="hint">
+        <span><kbd>方向键</kbd> / <kbd>WASD</kbd> 长按加速</span>
+        <span><kbd>空格</kbd> / <kbd>回车</kbd> 开始</span>
+        <span><kbd>P</kbd> / <kbd>Esc</kbd> 暂停</span>
+      </footer>
+
+      <!-- 虚拟方向键：只在触屏 / 窄屏下显示，样式见 css/style.css -->
+      <nav id="touch-pad" class="touch-pad" aria-label="方向控制">
+        <button class="touch-pad-button touch-pad-up" type="button" data-direction="up" aria-label="向上"></button>
+        <button class="touch-pad-button touch-pad-left" type="button" data-direction="left" aria-label="向左"></button>
+        <button class="touch-pad-button touch-pad-down" type="button" data-direction="down" aria-label="向下"></button>
+        <button class="touch-pad-button touch-pad-right" type="button" data-direction="right" aria-label="向右"></button>
+      </nav>
     </div>
-
-    <footer class="hint">
-      方向键 / WASD 控制方向，长按加速 · 空格 / 回车 开始或重新开始 · P / Esc 暂停或继续
-    </footer>
-
-    <!-- 虚拟方向键：只在触屏 / 窄屏下显示，样式见 css/style.css -->
-    <nav id="touch-pad" class="touch-pad" aria-label="方向控制">
-      <button class="touch-pad-button touch-pad-up" type="button" data-direction="up" aria-label="向上"></button>
-      <button class="touch-pad-button touch-pad-left" type="button" data-direction="left" aria-label="向左"></button>
-      <button class="touch-pad-button touch-pad-down" type="button" data-direction="down" aria-label="向下"></button>
-      <button class="touch-pad-button touch-pad-right" type="button" data-direction="right" aria-label="向右"></button>
-    </nav>
   </main>
 
   <!--
@@ -196,6 +201,7 @@
   <script src="js/features/effects.js"></script>
   <script src="js/features/theme.js"></script>
   <script src="js/features/sound.js"></script>
+  <script src="js/features/layout.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
