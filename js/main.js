@@ -42,7 +42,7 @@
 
   events.on('reset', (state) => {
     ui.updateScore(state.score);
-    ui.showOverlay('贪吃蛇大作战', '准备好刷新最高分了吗', '开始游戏');
+    ui.showOverlay('贪吃蛇大作战', '准备好刷新最高分了吗？', '开始游戏', true);
     updatePauseButton(state.status); // ★ 新增：同步按钮状态
   });
 
@@ -53,7 +53,7 @@
   });
 
   events.on('pause', () => {
-    ui.showOverlay('已暂停', '按 P 或 Esc 继续', '继续游戏');
+    ui.showOverlay('已暂停', '准备好后，点击继续游戏', '继续游戏');
     updatePauseButton(GAME_STATUS.PAUSED); // ★ 新增：同步按钮状态
   });
 
@@ -100,6 +100,7 @@
 
   // ---------- 设置：音效开关（音效本身通过订阅事件播放） ----------
   setupSound(events, CONFIG);
+  setupLayout(game);
 
   // ---------- 绑定输入 ----------
   // 键盘、滑动、虚拟方向键共用同一个方向处理函数，

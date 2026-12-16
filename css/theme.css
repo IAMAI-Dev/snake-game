@@ -1,88 +1,47 @@
-/* ==========================================================================
-   多主题支持（深色模式 / 护眼绿模式）
-   ========================================================================== */
-
-/* 深色模式 Dark */
+/* 保留主题标识，页面和 Canvas 使用同一套颜色。 */
 [data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #121214;
-  --color-surface: #1e1e24;
-  --color-text: #e6edf3;
-  --color-muted: #8b949e;
-  --color-accent: #2ea043;
-  --color-menu-instructions: #21262d;
-  --color-skin-selected: #9bd8af;
-  --color-skin-highlight: #24392e;
-  --color-reward-pale: #202b26;
-
-  /* 游戏画布配色 */
-  --color-board: #161b22;
-  --color-grid: #21262d;
-  --color-board-border: #30363d;
-  --color-snake: #3fb950;
-  --color-snake-head: #56d364;
-  --color-food: #f85149;
+  --color-bg: #10151f;
+  --color-surface: #202938;
+  --color-text: #edf3fa;
+  --color-muted: #afbed0;
+  --color-accent: #54dcc0;
+  --button-ink: #102b2a;
+  --button-edge: #248d7e;
+  --key-edge: #101621;
+  --highlight: rgba(255, 255, 255, 0.12);
+  --color-board: #121c27;
+  --color-grid: #1c2a37;
+  --color-board-border: #364458;
+  --color-snake: #43c8a6;
+  --color-snake-head: #21967a;
+  --color-food: #ff6767;
+  --color-obstacle: #8593a7;
+  --color-reward-pale: #17222f;
+  --color-skin-highlight: #153c3c;
+  --color-skin-selected: #69e2c8;
+  --color-float-stroke: #121c27;
+  --color-reward-green: #214c48;
+  --display: #0e1822;
+  --rim: #091019;
 }
 
-[data-theme="dark"] .overlay {
-  background: rgba(22, 27, 34, 0.85);
-  color: #e6edf3;
-}
-
-[data-theme="dark"] .reward-shop summary,
-[data-theme="dark"] .reward-button:enabled,
-[data-theme="dark"] .reward-name,
-[data-theme="dark"] .reward-message {
-  color: var(--color-text);
-}
-
-[data-theme="dark"] .reward-price,
-[data-theme="dark"] .reward-description {
-  color: var(--color-muted);
-}
-
-/* 护眼模式 Eye Protection (Green) */
 [data-theme="green"] {
-  --color-bg: #e8f5e9;
-  --color-surface: #ffffff;
-  --color-text: #2e7d32;
-  --color-muted: #386641;
-  --color-accent: #388e3c;
-  --color-menu-instructions: #e8f5e9;
-
-  /* 游戏画布配色 */
-  --color-board: #c8e6c9;
-  --color-grid: #a5d6a7;
-  --color-board-border: #81c784;
-  --color-snake: #2e7d32;
-  --color-snake-head: #1b5e20;
-  --color-food: #e53935;
-}
-
-[data-theme="green"] .overlay {
-  background: rgba(200, 230, 201, 0.85);
-  color: #1b5e20;
-}
-
-/* 主菜单的浅色样式由 style.css 提供，其他主题使用各自的配色。 */
-[data-theme] .menu-card {
-  background: var(--color-surface);
-}
-
-[data-theme] .overlay-title,
-[data-theme] .instructions {
-  color: var(--color-text);
-}
-
-[data-theme] .instructions {
-  background: var(--color-menu-instructions);
-}
-
-[data-theme] .overlay-message {
-  color: var(--color-muted);
-}
-
-[data-theme] .menu-card .button {
-  background: var(--color-accent);
-  box-shadow: none;
+  --color-bg: #dde9dd;
+  --color-surface: #f0f5eb;
+  --color-text: #203d30;
+  --color-muted: #486555;
+  --color-accent: #357453;
+  --button-edge: #245239;
+  --key-edge: #adbfad;
+  --color-board: #dcebd7;
+  --color-grid: #cdddca;
+  --color-board-border: #bfd1be;
+  --color-snake: #539b59;
+  --color-snake-head: #246539;
+  --color-food: #d83e32;
+  --color-skin-highlight: #d7ead6;
+  --color-reward-pale: #e6efdf;
+  --display: #23392e;
+  --rim: #304c3c;
 }

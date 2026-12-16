@@ -23,8 +23,10 @@ class GameUI {
    * @param {string} title 标题
    * @param {string} message 提示文字
    * @param {string} buttonText 按钮文字
+   * @param {boolean} [intro] 仅准备界面显示插画，暂停和结算时保留棋盘背景
    */
-  showOverlay(title, message, buttonText) {
+  showOverlay(title, message, buttonText, intro = false) {
+    this.overlayElement.classList.toggle('intro', intro);
     this.overlayTitleElement.textContent = title;
     this.overlayMessageElement.textContent = message;
     this.startButton.textContent = buttonText;
